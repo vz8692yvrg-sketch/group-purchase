@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.groupbuy.mapper.RefundApplyMapper">
+
+    <sql id="applyColumns">
+        r.id, r.order_id, r.user_id, r.activity_id, r.amount, r.reason, r.status,
+        r.audit_by, r.audit_time, r.audit_remark, r.created_at,
+        o.verify_code, o.status AS order_status,
+        p.name AS product_name, u.real_name AS user_name, pp.name AS pickup_point_name
+    </sql>
+
+    <sql id="applyJoins">
+        FROM refund_apply r
+        JOIN group_order o ON o.id = r.order_id
+        JOIN group_activity a ON a.id = r.activity_id
+        JOIN product p ON p.id = a.product_id
+        JOIN pickup_point pp ON pp.id = a.pickup_point_id
+        LEFT JOIN sys_user u ON u.id = r.user_id
+    </sql>
+
+    <select id="pageAdmin" resultType="com.campus.groupbuy.vo.RefundApplyVO">
+        SELECT
+        <include refid="applyColumns"/>
+        <include refid="applyJoins"/>
+        <where>
+            <if test="status != null">AND r.status = #{status}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (p.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY CASE WHEN r.status = 0 THEN 0 ELSE 1 END, r.id DESC
+    </select>
+
+    <select id="pageMine" resultType="com.campus.groupbuy.vo.RefundApplyVO">
+        SELECT
+        <include refid="applyColumns"/>
+        <include refid="applyJoins"/>
+        WHERE r.user_id = #{userId}
+        ORDER BY r.id DESC
+    </select>
+</mapper>
+

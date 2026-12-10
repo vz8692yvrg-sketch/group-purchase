@@ -1,0 +1,83 @@
+package com.campus.groupbuy.mapper;
+
+import com.campus.groupbuy.dto.OrderQuery;
+import com.campus.groupbuy.entity.GroupOrder;
+import com.campus.groupbuy.vo.OrderVO;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
+
+public interface GroupOrderMapper {
+
+    @Insert("INSERT INTO group_order(activity_id, user_id, quantity, amount, discount_amount, "
+            + "user_coupon_id, active_flag, status, verify_code, version) VALUES (#{activityId}, "
+            + "#{userId}, #{quantity}, #{amount}, #{discountAmount}, #{userCouponId}, #{activeFlag}, "
+            + "#{status}, #{verifyCode}, 0)")
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    int insert(GroupOrder order);
+
+    @Select("SELECT * FROM group_order WHERE id = #{id}")
+    GroupOrder selectById(@Param("id") Long id);
+
+    /** 详情（带商品名与自提点名），SQL 见 GroupOrderMapper.xml */
+    OrderVO selectVoById(@Param("id") Long id);
+
+    @Select("SELECT * FROM group_order WHERE verify_code = #{code}")
+    GroupOrder selectByVerifyCode(@Param("code") String code);
+
+    /** 支付：只有待支付才允许改，天然防重复支付 */
+    @Update("UPDATE group_order SET status = 1, pay_time = NOW() WHERE id = #{id} AND status = 0")
+    int markPaid(@Param("id") Long id);
+
+    /** 状态 CAS 通用更新 */
+    @Update("UPDATE group_order SET status = #{to} WHERE id = #{id} AND status = #{from}")
+    int casStatus(@Param("id") Long id, @Param("from") Integer from, @Param("to") Integer to);
+
+    /** 取消：释放一人一单占位（active_flag 置空） */
+    @Update("UPDATE group_order SET status = 4, active_flag = NULL WHERE id = #{id} AND status = 0")
+    int cancel(@Param("id") Long id);
+
+    @Update("UPDATE group_order SET verify_time = NOW() WHERE id = #{id}")
+    int markVerifyTime(@Param("id") Long id);
+
+    /** 已支付人数（成团判定依据） */
+    @Select("SELECT COUNT(*) FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2,3)")
+    int countPaid(@Param("activityId") Long activityId);
+
+    /** 该活动下可退款订单（已支付但未提货） */
+    @Select("SELECT * FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2)")
+    List<GroupOrder> selectRefundable(@Param("activityId") Long activityId);
+
+    /** 活动失败时关闭该活动下所有未支付订单，并释放一人一单占位 */
+    @Update("UPDATE group_order SET status = 4, active_flag = NULL "
+            + "WHERE activity_id = #{activityId} AND status = 0")
+    int cancelUnpaidByActivity(@Param("activityId") Long activityId);
+
+    /** 把已支付订单推进为待提货（成团时调用） */
+    @Update("UPDATE group_order SET status = 2 WHERE activity_id = #{activityId} AND status = 1")
+    int promoteToPickup(@Param("activityId") Long activityId);
+
+    /** 我的订单分页，SQL 见 GroupOrderMapper.xml */
+    List<OrderVO> pageByUser(@Param("userId") Long userId, @Param("q") OrderQuery query);
+
+    /** 团长待核销列表 */
+    List<OrderVO> pageVerifyTasks(@Param("pointId") Long pointId, @Param("q") OrderQuery query);
+
+    /** 团长查看本自提点下居民的参团订单 */
+    List<OrderVO> pageByPoint(@Param("pointId") Long pointId, @Param("q") OrderQuery query);
+
+    /** 管理员查看全平台订单 */
+    List<OrderVO> pageAll(@Param("q") OrderQuery query);
+
+    @Select("SELECT COUNT(*) FROM group_order WHERE activity_id = #{activityId} AND user_id = #{userId} "
+            + "AND active_flag IS NOT NULL")
+    int countActiveByUser(@Param("activityId") Long activityId, @Param("userId") Long userId);
+
+    /** 分拣单明细：该活动下待提货与已核销的订单，SQL 见 GroupOrderMapper.xml */
+    List<com.campus.groupbuy.vo.SortingRowVO> selectSortingRows(@Param("activityId") Long activityId);
+}
+

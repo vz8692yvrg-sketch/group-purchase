@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.groupbuy.mapper.GroupOrderMapper">
+
+    <sql id="voColumns">
+        o.id, o.activity_id, p.name AS product_name, pp.name AS pickup_point_name,
+        o.quantity, o.amount, o.discount_amount, o.status, o.verify_code, o.pay_time,
+        o.verify_time, o.created_at,
+        (SELECT r.status FROM refund_apply r WHERE r.order_id = o.id) AS refund_status,
+        u.real_name AS user_name, lu.real_name AS leader_name
+    </sql>
+
+    <!-- 公共筛选：活动、商品名、状态 -->
+    <sql id="commonWhere">
+        <if test="q.activityId != null">
+            AND o.activity_id = #{q.activityId}
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND p.name LIKE CONCAT('%', #{q.keyword}, '%')
+        </if>
+        <if test="q.status != null">
+            AND o.status = #{q.status}
+        </if>
+    </sql>
+
+    <sql id="voJoins">
+        FROM group_order o
+        JOIN group_activity a ON a.id = o.activity_id
+        JOIN product p ON p.id = a.product_id
+        JOIN pickup_point pp ON pp.id = a.pickup_point_id
+        LEFT JOIN sys_user u ON u.id = o.user_id
+        LEFT JOIN sys_user lu ON lu.id = pp.leader_user_id
+    </sql>
+
+    <!-- 动态 SQL：我的订单，按状态筛选 -->
+    <select id="pageByUser" resultType="com.campus.groupbuy.vo.OrderVO">
+        SELECT
+        <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <where>
+            AND o.user_id = #{userId}
+            <if test="q.status != null">
+                AND o.status = #{q.status}
+            </if>
+        </where>
+        ORDER BY o.id DESC
+    </select>
+
+    <select id="selectVoById" resultType="com.campus.groupbuy.vo.OrderVO">
+        SELECT
+        <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <where>
+            AND o.id = #{id}
+        </where>
+    </select>
+
+    <!-- 动态 SQL：团长待核销列表 -->
+    <select id="pageVerifyTasks" resultType="com.campus.groupbuy.vo.OrderVO">
+        SELECT
+        <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <where>
+            AND a.pickup_point_id = #{pointId}
+            AND o.status IN (1, 2)
+            <if test="q.status != null">
+                AND o.status = #{q.status}
+            </if>
+        </where>
+        ORDER BY o.pay_time DESC
+    </select>
+
+    <!-- 动态 SQL：团长查看本自提点下居民的参团订单（管理居民参团数据） -->
+    <select id="pageByPoint" resultType="com.campus.groupbuy.vo.OrderVO">
+        SELECT
+        <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <where>
+            AND a.pickup_point_id = #{pointId}
+            <include refid="commonWhere"/>
+        </where>
+        ORDER BY o.id DESC
+    </select>
+
+    <!-- 动态 SQL：管理员查看全平台订单 -->
+    <select id="pageAll" resultType="com.campus.groupbuy.vo.OrderVO">
+        SELECT
+        <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <where>
+            <include refid="commonWhere"/>
+        </where>
+        ORDER BY o.id DESC
+    </select>
+    <!-- 分拣单：只取已付款进入提货环节的订单（2 待提货、3 已核销） -->
+    <select id="selectSortingRows" resultType="com.campus.groupbuy.vo.SortingRowVO">
+        SELECT o.id AS order_id,
+               o.verify_code,
+               u.real_name AS user_name,
+               u.phone,
+               o.quantity,
+               o.status,
+               o.pay_time
+        FROM group_order o
+        LEFT JOIN sys_user u ON u.id = o.user_id
+        WHERE o.activity_id = #{activityId}
+          AND o.status IN (2, 3)
+        ORDER BY o.verify_code
+    </select>
+</mapper>
+

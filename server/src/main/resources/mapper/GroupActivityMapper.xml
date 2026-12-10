@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.groupbuy.mapper.GroupActivityMapper">
+
+    <sql id="voColumns">
+        a.id, a.product_id, p.name AS product_name, p.cover_img, p.origin_price, p.category,
+        a.group_price, a.target_count, a.limit_per_user, a.stock, a.sold, a.status,
+        a.start_time, a.end_time, pp.name AS pickup_point_name,
+        pp.leader_user_id AS leader_id, lu.real_name AS leader_name
+    </sql>
+
+    <!-- 团长姓名来自自提点绑定的团长用户 -->
+    <sql id="voJoins">
+        FROM group_activity a
+        JOIN product p ON p.id = a.product_id
+        JOIN pickup_point pp ON pp.id = a.pickup_point_id
+        LEFT JOIN sys_user lu ON lu.id = pp.leader_user_id
+    </sql>
+
+    <!-- 动态 SQL 1：组合条件分页 -->
+    <select id="pageQuery" resultType="com.campus.groupbuy.vo.ActivityVO">
+        SELECT
+        <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <where>
+            <if test="q.status != null">
+                AND a.status = #{q.status}
+            </if>
+            <if test="q.category != null and q.category != ''">
+                AND p.category = #{q.category}
+            </if>
+            <if test="q.leaderId != null">
+                AND pp.leader_user_id = #{q.leaderId}
+            </if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND (p.name LIKE CONCAT('%', #{q.keyword}, '%')
+                     OR pp.name LIKE CONCAT('%', #{q.keyword}, '%'))
+            </if>
+            <if test="q.minPrice != null">
+                AND a.group_price &gt;= #{q.minPrice}
+            </if>
+            <if test="q.maxPrice != null">
+                AND a.group_price &lt;= #{q.maxPrice}
+            </if>
+        </where>
+        <choose>
+            <when test="q.orderBy == 'priceAsc'.toString()">
+                ORDER BY a.group_price ASC
+            </when>
+            <when test="q.orderBy == 'priceDesc'.toString()">
+                ORDER BY a.group_price DESC
+            </when>
+            <when test="q.orderBy == 'hot'.toString()">
+                ORDER BY a.sold DESC
+            </when>
+            <otherwise>
+                ORDER BY a.start_time DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- 动态 SQL 2：详情（where 包裹，便于后续扩展可见性条件） -->
+    <select id="selectVoById" resultType="com.campus.groupbuy.vo.ActivityVO">
+        SELECT
+        <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <where>
+            AND a.id = #{id}
+        </where>
+    </select>
+</mapper>

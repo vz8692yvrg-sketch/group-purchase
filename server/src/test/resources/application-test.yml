@@ -1,0 +1,24 @@
+# 测试专用配置：让 mvn test / mvn clean package 开箱即用，
+# 生产环境仍由应用层 application-prod.yml 强制使用环境变量。
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/group_purchase?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:123456}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: 0
+      timeout: 3s
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:test-only-jwt-secret-key-please-do-not-use-in-production-2026}
+  pay:
+    secret: ${PAY_SECRET:test-only-pay-secret}
+
+logging:
+  level:
+    com.campus.groupbuy: warn

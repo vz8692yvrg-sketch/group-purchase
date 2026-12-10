@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.groupbuy.mapper.StatsMapper">
+
+    <!-- 后台看板：多表聚合 -->
+    <select id="selectOverview" resultType="com.campus.groupbuy.vo.StatsOverviewVO">
+        SELECT
+            (SELECT COUNT(*) FROM group_activity) AS activity_total,
+            (SELECT COUNT(*) FROM group_activity WHERE status = 2) AS success_count,
+            (SELECT COUNT(*) FROM group_activity WHERE status = 3) AS fail_count,
+            (SELECT COUNT(*) FROM group_order WHERE status BETWEEN 1 AND 3) AS paid_orders,
+            (SELECT IFNULL(SUM(amount), 0) FROM group_order WHERE status BETWEEN 1 AND 3) AS gmv,
+            (SELECT IFNULL(SUM(amount), 0) FROM refund_record WHERE status = 1) AS refund_amount
+    </select>
+
+    <!-- 团长业绩排行：自提点维度聚合 + 窗口函数 RANK() -->
+    <select id="selectLeaderRank" resultType="com.campus.groupbuy.vo.LeaderRankVO">
+        SELECT t.* FROM (
+            SELECT pp.id AS point_id,
+                   pp.name AS point_name,
+                   IFNULL(u.real_name, '未绑定') AS leader_name,
+                   COUNT(DISTINCT CASE WHEN a.status = 2 THEN a.id END) AS activity_count,
+                   COUNT(o.id) AS order_count,
+                   IFNULL(SUM(o.amount), 0) AS gmv,
+                   ROUND(
+                       CASE WHEN COUNT(o.id) = 0 THEN 0
+                            ELSE SUM(CASE WHEN o.status = 3 THEN 1 ELSE 0 END) * 100 / COUNT(o.id)
+                       END, 1) AS verify_rate,
+                   RANK() OVER (ORDER BY IFNULL(SUM(o.amount), 0) DESC) AS rank_no
+            FROM pickup_point pp
+            LEFT JOIN sys_user u ON u.id = pp.leader_user_id
+            LEFT JOIN group_activity a ON a.pickup_point_id = pp.id
+            LEFT JOIN group_order o ON o.activity_id = a.id AND o.status BETWEEN 1 AND 3
+            GROUP BY pp.id, pp.name, u.real_name
+        ) t
+        ORDER BY t.gmv DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+    <!-- 导出明细：订单维度聚合，保证行数足够 -->
+    <select id="selectExportRows" resultType="com.campus.groupbuy.vo.OrderExportRow">
+        SELECT o.id AS order_id,
+               o.activity_id,
+               p.name AS product_name,
+               pp.name AS point_name,
+               IFNULL(u.real_name, '未绑定') AS leader_name,
+               o.quantity,
+               o.amount,
+               CASE o.status
+                   WHEN 0 THEN '待支付'
+                   WHEN 1 THEN '已支付'
+                   WHEN 2 THEN '待提货'
+                   WHEN 3 THEN '已提货'
+                   WHEN 4 THEN '已取消'
+                   WHEN 5 THEN '已退款'
+                   ELSE '未知' END AS status_text,
+               DATE_FORMAT(o.created_at, '%Y-%m-%d %H:%i:%s') AS created_at
+        FROM group_order o
+        JOIN group_activity a ON a.id = o.activity_id
+        JOIN product p ON p.id = a.product_id
+        JOIN pickup_point pp ON pp.id = a.pickup_point_id
+        LEFT JOIN sys_user u ON u.id = pp.leader_user_id
+        <where>
+            <if test="activityId != null">
+                AND o.activity_id = #{activityId}
+            </if>
+        </where>
+        ORDER BY o.id
+    </select>
+</mapper>

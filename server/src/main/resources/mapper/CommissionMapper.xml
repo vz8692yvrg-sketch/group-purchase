@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.groupbuy.mapper.CommissionMapper">
+
+    <sql id="commissionColumns">
+        c.id, c.order_id, c.activity_id, c.leader_user_id, c.order_amount, c.rate, c.amount,
+        c.status, c.created_at, c.settled_at,
+        o.verify_code, p.name AS product_name, u.real_name AS leader_name
+    </sql>
+
+    <sql id="commissionJoins">
+        FROM commission c
+        JOIN group_order o ON o.id = c.order_id
+        JOIN group_activity a ON a.id = c.activity_id
+        JOIN product p ON p.id = a.product_id
+        LEFT JOIN sys_user u ON u.id = c.leader_user_id
+    </sql>
+
+    <select id="pageByLeader" resultType="com.campus.groupbuy.vo.CommissionVO">
+        SELECT
+        <include refid="commissionColumns"/>
+        <include refid="commissionJoins"/>
+        <where>
+            AND c.leader_user_id = #{leaderId}
+            <if test="status != null">AND c.status = #{status}</if>
+        </where>
+        ORDER BY c.id DESC
+    </select>
+
+    <select id="pageAll" resultType="com.campus.groupbuy.vo.CommissionVO">
+        SELECT
+        <include refid="commissionColumns"/>
+        <include refid="commissionJoins"/>
+        <where>
+            <if test="status != null">AND c.status = #{status}</if>
+        </where>
+        ORDER BY c.id DESC
+    </select>
+</mapper>
