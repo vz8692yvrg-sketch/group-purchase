@@ -1,0 +1,7 @@
+node_modules
+dist
+*.log
+shot.cjs
+diag_search.cjs
+Dockerfile
+.dockerignore

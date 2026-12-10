@@ -1,0 +1,6 @@
+target
+logs
+*.log
+*.bat
+.vscode
+README.md

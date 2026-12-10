@@ -1,0 +1,114 @@
+name: group-purchase
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: gp-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      MYSQL_DATABASE: group_purchase
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --default-time-zone=+08:00
+      - --max_connections=300
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 只在数据卷为空的首次启动执行，顺序由文件名决定
+      - ./server/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./server/src/main/resources/db/data.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+    ports:
+      # 本机 3306 已被开发库占用，容器库映射到 3307，仅监听回环
+      - "127.0.0.1:3307:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
+    networks: [gp-net]
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: gp-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [gp-net]
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    image: group-purchase/server:1.0.0
+    container_name: gp-server
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Shanghai
+      JAVA_OPTS: "-Xms256m -Xmx512m -Duser.timezone=Asia/Shanghai"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DB: group_purchase
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ""
+      # 演示默认值，正式部署请通过环境变量覆盖（至少 32 字节）
+      JWT_SECRET: ${JWT_SECRET:-group-purchase-dev-jwt-secret-0123456789abcdef}
+      PAY_SECRET: ${PAY_SECRET:-group-purchase-dev-pay-secret}
+      # prod profile 的 url 写死了 useSSL=true，容器内 MySQL 未开 SSL，这里整条覆盖
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/group_purchase?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+    ports:
+      - "8088:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    networks: [gp-net]
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    image: group-purchase/web:1.0.0
+    container_name: gp-web
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_started
+    ports:
+      # 本机 8080 常被本地开发环境（后端/Mock）占用，容器入口用 80
+      - "80:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [gp-net]
+
+volumes:
+  mysql-data:
+  redis-data:
+
+networks:
+  gp-net:
+    driver: bridge
