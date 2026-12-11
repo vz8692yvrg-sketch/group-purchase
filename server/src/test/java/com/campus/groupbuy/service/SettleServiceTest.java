@@ -31,6 +31,7 @@ class SettleServiceTest {
     @Mock private GroupOrderMapper orderMapper;
     @Mock private RefundRecordMapper refundRecordMapper;
     @Mock private ActivityService activityService;
+    @Mock private CommissionService commissionService;
     @InjectMocks private SettleService settleService;
 
     private GroupActivity activity;
@@ -64,6 +65,7 @@ class SettleServiceTest {
         when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
         settleService.trySettle(1L);
         verify(orderMapper).promoteToPickup(1L);
+        verify(commissionService).issueForActivity(1L);
         verify(activityService).evictCache(1L);
     }
 

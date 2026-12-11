@@ -41,6 +41,7 @@ class VerifyServiceImplTest {
     @Mock private GroupActivityMapper activityMapper;
     @Mock private PickupPointMapper pickupPointMapper;
     @Mock private VerifyRecordMapper verifyRecordMapper;
+    @Mock private CommissionService commissionService;
     @InjectMocks private VerifyServiceImpl verifyService;
 
     private PickupPoint point;
@@ -149,6 +150,7 @@ class VerifyServiceImplTest {
 
         verifyService.verify(100L, "V123456", "127.0.0.1");
         verify(orderMapper).markVerifyTime(100L);
+        verify(commissionService).settleByOrder(100L);
     }
 
     @Test

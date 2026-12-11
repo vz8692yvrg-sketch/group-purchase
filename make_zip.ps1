@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 # release/ 放的是 docker save 导出的镜像包（约 440MB），单独用 U 盘交付，不进提交 zip
 robocopy $src $stage /E /NFL /NDL /NJH /NJS /NP `
     /XD node_modules dist target .git .idea __pycache__ release `
-    /XF *.log jmeter.log *.zip *.tar *.tar.gz _diag_*.png _v_*.png diag_search.cjs | Out-Null
+    /XF *.log jmeter.log *.zip *.tar *.tar.gz *.bak *备份*.docx _diag_*.png _v_*.png diag_search.cjs | Out-Null
 
 $zip = Join-Path $src ($Name + ".zip")
 if (Test-Path $zip) { Remove-Item $zip -Force }

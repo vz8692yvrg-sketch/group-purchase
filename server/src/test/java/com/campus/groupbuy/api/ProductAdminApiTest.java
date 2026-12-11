@@ -142,6 +142,14 @@ class ProductAdminApiTest {
                 .andReturn();
         JsonNode rows = objectMapper.readTree(r.getResponse().getContentAsString()).get("data");
         assertTrue(rows.size() >= 5, "分类数量应覆盖 8 个大类");
-        assertEquals("新鲜水果", rows.get(0).get("name").asText());
+        // 分类按在售数量倒序返回，顺序会随数据变化，这里只校验集合内容而不锁第一条
+        boolean hasFruit = false;
+        for (JsonNode row : rows) {
+            if ("新鲜水果".equals(row.get("name").asText())) {
+                hasFruit = true;
+                assertTrue(row.get("count").asInt() > 0, "在售数量应大于 0");
+            }
+        }
+        assertTrue(hasFruit, "分类中应包含「新鲜水果」");
     }
 }

@@ -851,3 +851,8 @@ UPDATE group_activity SET start_time = DATE_ADD(NOW(), INTERVAL (1 + MOD(id, 5))
 INSERT INTO group_activity(product_id, pickup_point_id, group_price, target_count, limit_per_user, start_time, end_time, stock, sold, status, version)
 VALUES (21, 1, 12.90, 5, 2, DATE_ADD(NOW(), INTERVAL 40 MINUTE), DATE_ADD(NOW(), INTERVAL 8 HOUR), 200, 0, 0, 0),
        (22, 2, 39.90, 6, 2, DATE_ADD(NOW(), INTERVAL 2 HOUR), DATE_ADD(NOW(), INTERVAL 10 HOUR), 150, 0, 0, 0);
+
+-- 首页公告：给演示与接口测试一个非空基线（关键字「冷链」可命中）
+INSERT INTO notice(title, content, top_flag, status) VALUES
+('冷链商品配送时间调整', '受低温天气影响，冷链类商品的干线运输时间顺延半天，自提时间以团长通知为准，给您带来不便敬请谅解。', 1, 1),
+('冬季自提点营业时间说明', '12 月起各小区自提点开放时间调整为 9:00—20:00，请居民按核销码页面的时间前往取货。', 0, 1);

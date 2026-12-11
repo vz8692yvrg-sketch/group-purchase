@@ -61,7 +61,7 @@ group-purchase/
 │   │   ├── application.yml       # 公共配置（含多环境 profile 切换）
 │   │   ├── mapper/*.xml          # 动态 SQL
 │   │   └── db/schema.sql data.sql# 一键建库 + 演示数据
-│   └── src/test/java/            # 9 个单测类 + 5 个集成测试类，共 72 个用例
+│   └── src/test/java/            # 9 个单测类 + 8 个集成测试类，共 86 个用例
 ├── web/                          # 前端（React 18 + TypeScript + Vite + AntD）
 │   ├── src/types.ts              # 接口契约类型（Result / PageResult / ActivityVO / OrderVO …）
 │   ├── src/api.ts                # axios 实例 + 泛型 get/post 封装 + 401 处理
@@ -331,13 +331,13 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 
 ```bash
 cd D:\group-purchase\server
-mvn test           # 72 个用例，全部通过
+mvn test           # 86 个用例，全部通过
 ```
 
 - 单元测试 9 个类：状态机、JWT、认证、活动、下单、支付、核销、成团、缓存
 - 集成测试 5 个类：认证 / 活动 / 订单 / 统计导出 / 缓存（MockMvc + 真实 MySQL + 真实 Redis）
 - 集成测试使用 `src/test/resources/application-test.yml` 中的测试专用库/Redis 与测试密钥，不依赖开发环境变量
-- 覆盖率报告：`target/site/jacoco/index.html`，整体行覆盖 73.5%，核心 Service 55%—100%
+- 覆盖率报告：`target/site/jacoco/index.html`，整体行覆盖 57.9%（842/1454），核心 Service 55%—100%
 
 压测脚本：`docs/stress.py`（200 线程抢 1000 库存）
 
