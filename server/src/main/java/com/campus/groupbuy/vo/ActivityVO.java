@@ -21,6 +21,10 @@ public class ActivityVO {
     private Integer stock;
     private Integer sold;
     private Integer status;
+    /** 1 已成团；0 拼团中 */
+    private Integer grouped;
+    /** 已付款人数（成团判定口径：一人一单，订单数即人数） */
+    private Integer paidCount;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     /** 服务器当前时间（毫秒），前端据此校准限时倒计时，避免本机时钟偏差 */

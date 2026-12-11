@@ -46,6 +46,11 @@ public interface GroupActivityMapper {
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(GroupActivity activity);
 
+    /** 成团标记：只有未成团的活动能置位，返回 0 表示别的线程已经标记过 */
+    @Update("UPDATE group_activity SET grouped = 1, version = version + 1 "
+            + "WHERE id = #{id} AND grouped = 0")
+    int markGrouped(@Param("id") Long id);
+
     /** 回补数据库已售数（取消订单、失败退款） */
     @Update("UPDATE group_activity SET sold = sold - #{qty}, version = version + 1 "
             + "WHERE id = #{id} AND sold >= #{qty}")

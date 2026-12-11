@@ -107,8 +107,8 @@ export default function Admin() {
     { label: '活动总数', value: String(ov.activityTotal ?? 0), extra: '累计开团场次', tone: 'stat-blue' },
     { label: '已成团', value: String(ov.successCount ?? 0), extra: '拼团成功场次', tone: 'stat-green' },
     { label: 'GMV', value: '¥' + Number(ov.gmv ?? 0).toFixed(2), extra: '累计成交金额', tone: 'stat-orange' },
-    { label: '退款金额', value: '¥' + Number(ov.refundAmount ?? 0).toFixed(2), extra: '未成团自动退款', tone: 'stat-amber' },
-    { label: '失败活动', value: String(ov.failCount ?? 0), extra: '超时未成团', tone: 'stat-pink' },
+    { label: '退款金额', value: '¥' + Number(ov.refundAmount ?? 0).toFixed(2), extra: '售后与终止退款', tone: 'stat-amber' },
+    { label: '已终止', value: String(ov.failCount ?? 0), extra: '提前终止并退款', tone: 'stat-pink' },
     { label: '支付订单', value: String(ov.paidOrders ?? 0), extra: '已支付订单数', tone: 'stat-purple' }
   ]
 
@@ -123,7 +123,7 @@ export default function Admin() {
     },
     { title: '团长', dataIndex: 'leaderName', width: 120 },
     { title: '自提点', dataIndex: 'pointName', width: 200 },
-    { title: '成团场次', dataIndex: 'activityCount', width: 110 },
+    { title: '已结束场次', dataIndex: 'activityCount', width: 110 },
     { title: '成交订单', dataIndex: 'orderCount', width: 110 },
     {
       title: '成交额', dataIndex: 'gmv', width: 130,
@@ -168,11 +168,11 @@ export default function Admin() {
           )}
           {r.status === 1 && (
             <Popconfirm
-              title="提前结束这场团购？"
+              title="提前终止这场团购？"
               description="已支付订单将逐单自动退款，未支付订单关闭"
               onConfirm={() => endActivity(r)}
             >
-              <Button size="small" danger>提前结束</Button>
+              <Button size="small" danger>提前终止</Button>
             </Popconfirm>
           )}
         </Space>
@@ -183,7 +183,7 @@ export default function Admin() {
   // 活动监管权：管理员可操作全平台任意活动（团长只能操作自己点位的）
   const endActivity = async (a: ActivityVO) => {
     await patch<null>(`/activities/${a.id}/status`, { status: 3 })
-    message.success(a.status === 1 ? '活动已提前结束，已支付订单将自动退款' : '活动已取消')
+    message.success(a.status === 1 ? '活动已提前终止，已支付订单将自动退款' : '活动已取消')
     setActQuery({ ...actQuery })
   }
 
@@ -1244,7 +1244,7 @@ function PickupPointManage() {
     setSaving(true)
     try {
       await put<null>(`/admin/pickup-points/${rateOf.id}/commission-rate`, { rate: rate / 100 })
-      message.success('佣金比例已更新，新成团订单按新比例计提')
+      message.success('佣金比例已更新，新付款订单按新比例计提')
       setRateOf(null)
       load()
     } finally {
@@ -1328,7 +1328,7 @@ function PickupPointManage() {
           onChange={(v) => setRate(v ?? 0)}
         />
         <p className="gp-section-desc" style={{ marginTop: 8 }}>
-          佣金 = 订单实付金额 × 比例；成团时计提、核销后结算、退款则作废。比例范围 0 ~ 50%。
+          佣金 = 订单实付金额 × 比例；居民付款即计提、核销后结算、退款则作废。比例范围 0 ~ 50%。
         </p>
       </Modal>
     </>

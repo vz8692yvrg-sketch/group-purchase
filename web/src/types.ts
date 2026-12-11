@@ -157,8 +157,12 @@ export interface ActivityVO {
   limitPerUser: number
   stock: number
   sold: number
-  /** 活动状态：0 待开始 / 1 进行中 / 2 已成团 / 3 已失败 */
+  /** 活动状态：0 待开始 / 1 进行中 / 2 已结束 / 3 已终止 */
   status: number
+  /** 1 已成团：已付款人数达到成团目标，订单可提货 */
+  grouped?: number
+  /** 已付款人数（成团进度用） */
+  paidCount?: number
   pickupPointId?: number
   pickupPointName: string
   /** 发起该活动的团长（自提点绑定团长） */
@@ -205,7 +209,7 @@ export interface OrderVO {
   amount: number
   /** 优惠券抵扣金额，0 表示没用券 */
   discountAmount?: number
-  /** 订单状态：0 待支付 / 1 待成团 / 2 待提货 / 3 已核销 / 4 已取消 / 5 已退款 */
+  /** 订单状态：0 待支付 / 1 已支付 / 2 待提货 / 3 已核销 / 4 已取消 / 5 已退款 */
   status: number
   /** 售后状态：null 未申请 / 0 待审核 / 1 已通过 / 2 已驳回 */
   refundStatus?: number | null
@@ -345,6 +349,39 @@ export interface CommissionSummaryVO {
   orderCount: number
   leaderName?: string
   totalAmount?: number
+}
+
+/* ---------------- 自提点 ---------------- */
+export interface PickupPointVO {
+  id: number
+  name: string
+  address: string
+  leaderUserId?: number
+  leaderName?: string
+  leaderUsername?: string
+  leaderPhone?: string
+  /** 1 营业 / 0 停用 */
+  status: number
+  /** 佣金比例（0~0.5），仅管理员可修改 */
+  commissionRate: number
+}
+
+export interface PickupPointForm {
+  name: string
+  address: string
+}
+
+/* ---------------- 后台用户管理 ---------------- */
+export interface AdminUserVO {
+  id: number
+  username: string
+  realName?: string
+  phone?: string
+  avatar?: string
+  /** 1 正常 / 0 禁用 */
+  status: number
+  roles: Role[]
+  createdAt?: string
 }
 
 

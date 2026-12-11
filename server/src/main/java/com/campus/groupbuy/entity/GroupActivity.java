@@ -24,6 +24,8 @@ public class GroupActivity {
     private Integer stock;
     private Integer sold;
     private Integer status;
+    /** 1 已成团：已付款人数达到 targetCount，该团订单可提货 */
+    private Integer grouped;
     private Integer version;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

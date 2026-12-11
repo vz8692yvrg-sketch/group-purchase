@@ -44,9 +44,13 @@ public interface GroupOrderMapper {
     @Update("UPDATE group_order SET verify_time = NOW() WHERE id = #{id}")
     int markVerifyTime(@Param("id") Long id);
 
-    /** 已支付人数（成团判定依据） */
+    /** 已付款人数（成团目标达成情况的统计口径） */
     @Select("SELECT COUNT(*) FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2,3)")
     int countPaid(@Param("activityId") Long activityId);
+
+    /** 成团：该活动下所有已付款、还在拼团中的订单一次性转为待提货 */
+    @Update("UPDATE group_order SET status = 2 WHERE activity_id = #{activityId} AND status = 1")
+    int promotePaidToReady(@Param("activityId") Long activityId);
 
     /** 该活动下可退款订单（已支付但未提货） */
     @Select("SELECT * FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2)")
@@ -57,9 +61,9 @@ public interface GroupOrderMapper {
             + "WHERE activity_id = #{activityId} AND status = 0")
     int cancelUnpaidByActivity(@Param("activityId") Long activityId);
 
-    /** 把已支付订单推进为待提货（成团时调用） */
-    @Update("UPDATE group_order SET status = 2 WHERE activity_id = #{activityId} AND status = 1")
-    int promoteToPickup(@Param("activityId") Long activityId);
+    /** 该活动下未支付订单占用的件数（收团 / 终止时用于回补库存） */
+    @Select("SELECT IFNULL(SUM(quantity), 0) FROM group_order WHERE activity_id = #{activityId} AND status = 0")
+    int sumUnpaidQuantity(@Param("activityId") Long activityId);
 
     /** 我的订单分页，SQL 见 GroupOrderMapper.xml */
     List<OrderVO> pageByUser(@Param("userId") Long userId, @Param("q") OrderQuery query);

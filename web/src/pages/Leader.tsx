@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Button, Form, InputNumber, Select, DatePicker, Tag, message, Modal, Tabs, Progress, Row, Col, Drawer, Space, Statistic } from 'antd'
+import { Card, Table, Button, Form, Input, InputNumber, Select, DatePicker, Tag, message, Modal, Tabs, Progress, Row, Col, Drawer, Space, Statistic, Popconfirm, Descriptions } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { CopyOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import CoverImage, { coverUrlOf } from '../components/CoverImage'
 import ImageUpload from '../components/ImageUpload'
 import Countdown from '../components/Countdown'
-import { get, post } from '../api'
-import { ACTIVITY_STATUS, ORDER_STATUS, fmtTime } from '../constants'
+import { get, post, put, patch } from '../api'
+import { ACTIVITY_STATUS, ORDER_STATUS, fmtTime, statValueClass } from '../constants'
 import type {
   CreateActivityForm, PageResult, ProductVO, ActivityVO, OrderVO, OrderManageQuery,
-  SortingVO, SortingRowVO, CommissionVO, CommissionSummaryVO
+  SortingVO, SortingRowVO, CommissionVO, CommissionSummaryVO, PickupPointVO, PickupPointForm
 } from '../types'
 
 interface ActQuery {
@@ -55,7 +55,7 @@ export default function Leader() {
   const [sorting, setSorting] = useState<SortingVO | null>(null)
   const [sortingLoading, setSortingLoading] = useState(false)
 
-  // 我的佣金：成团计提、核销结算、退款作废
+  // 我的佣金：付款计提、核销结算、退款作废
   const [comm, setComm] = useState<CommissionSummaryVO | null>(null)
   const [commRows, setCommRows] = useState<CommissionVO[]>([])
   const [commTotal, setCommTotal] = useState(0)
@@ -63,6 +63,16 @@ export default function Leader() {
   const [commStatus, setCommStatus] = useState<number | undefined>(undefined)
   const [commLoading, setCommLoading] = useState(false)
   const [form] = Form.useForm<CreateActivityForm>()
+
+  // 我的自提点：名称 / 地址可维护，佣金比例与营业状态由管理员定义（只读）
+  const [point, setPoint] = useState<PickupPointVO | null>(null)
+  const [pointForm] = Form.useForm<PickupPointForm>()
+
+  const loadPoint = async () => {
+    const data = await get<PickupPointVO>('/leader/pickup-point')
+    setPoint(data)
+    pointForm.setFieldsValue({ name: data.name, address: data.address })
+  }
 
   const loadMine = async () => {
     const data = await get<PageResult<ActivityVO>>('/activities', { pageNum: 1, pageSize: 100, scope: 'mine' })
@@ -72,6 +82,7 @@ export default function Leader() {
   useEffect(() => {
     get<ProductVO[]>('/products').then(setProducts)
     loadMine()
+    loadPoint().catch(() => setPoint(null))
   }, [])
 
   // 我的团购：只查当前团长发起的活动
@@ -123,6 +134,20 @@ export default function Leader() {
     message.success('核销成功')
     setVerifying(null)
     setOrdQuery({ ...ordQuery })
+  }
+
+  // 团长只能操作自己点位的活动：待开始可取消，进行中可提前终止（已支付订单逐笔退款）
+  const endActivity = async (a: ActivityVO) => {
+    await patch<null>(`/activities/${a.id}/status`, { status: 3 })
+    message.success(a.status === 1 ? '活动已提前终止，已支付订单将逐笔退款' : '活动已取消')
+    await loadMine()
+    setActQuery({ ...actQuery })
+  }
+
+  const savePoint = async (values: PickupPointForm) => {
+    await put<null>('/leader/pickup-point', values)
+    message.success('自提点信息已更新')
+    await loadPoint()
   }
 
   const loadCommission = (pageNum = 1, status: number | undefined = commStatus) => {
@@ -198,11 +223,11 @@ export default function Leader() {
       render: (_: unknown, r: ActivityVO) => <span className="gp-amount">¥{r.groupPrice}</span>
     },
     {
-      title: '参团进度', width: 170,
+      title: '成团进度', width: 170,
       render: (_: unknown, r: ActivityVO) => (
         <>
-          <Progress percent={Math.min(100, Math.round((r.sold / Math.max(r.targetCount, 1)) * 100))} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
-          <span className="gp-section-desc">已售 {r.sold} 件 / {r.targetCount} 人成团</span>
+          <Progress percent={Math.min(100, Math.round(((r.paidCount ?? 0) / Math.max(r.targetCount, 1)) * 100))} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
+          <span className="gp-section-desc">已参团 {r.paidCount ?? 0} / 目标 {r.targetCount} 人{r.grouped === 1 ? '（已成团）' : ''}</span>
         </>
       )
     },
@@ -226,7 +251,7 @@ export default function Leader() {
           : <span className="gp-section-desc">{r.status === 0 ? '未开始' : '已截止'}</span>
     },
     {
-      title: '操作', width: 200,
+      title: '操作', width: 290,
       render: (_: unknown, r: ActivityVO) => (
         <Space size={4}>
           <Button
@@ -241,6 +266,20 @@ export default function Leader() {
           <Button size="small" type="primary" ghost onClick={() => openSorting(r)}>
             分拣单
           </Button>
+          {r.status === 0 && (
+            <Popconfirm title="取消这场待开始的团购？" onConfirm={() => endActivity(r)}>
+              <Button size="small" danger>取消</Button>
+            </Popconfirm>
+          )}
+          {r.status === 1 && (
+            <Popconfirm
+              title="提前终止这场团购？"
+              description="已支付订单将逐单自动退款，未支付订单关闭"
+              onConfirm={() => endActivity(r)}
+            >
+              <Button size="small" danger>提前终止</Button>
+            </Popconfirm>
+          )}
         </Space>
       )
     }
@@ -274,13 +313,13 @@ export default function Leader() {
   ]
 
   const running = mine.filter((a) => a.status === 1).length
-  const success = mine.filter((a) => a.status === 2).length
+  const finished = mine.filter((a) => a.status === 2).length
   const soldTotal = mine.reduce((s, a) => s + (a.sold ?? 0), 0)
 
   const stats = [
     { label: '我的团购', value: String(mine.length), extra: '我发起的活动场次', tone: 'stat-blue' },
     { label: '进行中', value: String(running), extra: '居民正在参团', tone: 'stat-orange' },
-    { label: '已成团', value: String(success), extra: '拼团成功的场次', tone: 'stat-green' },
+    { label: '已结束', value: String(finished), extra: '到点正常收团的场次', tone: 'stat-green' },
     { label: '累计售出', value: String(soldTotal), extra: '我发起活动的售出件数', tone: 'stat-purple' }
   ]
 
@@ -296,7 +335,7 @@ export default function Leader() {
           <Col xs={12} md={6} key={s.label}>
             <div className={`gp-stat-card ${s.tone}`}>
               <div className="gp-stat-label">{s.label}</div>
-              <div className="gp-stat-value">{s.value}</div>
+              <div className={statValueClass(s.value)}>{s.value}</div>
               <div className="gp-stat-extra">{s.extra}</div>
             </div>
           </Col>
@@ -420,10 +459,28 @@ export default function Leader() {
                   >
                     <ImageUpload size={104} placeholder="上传封面" />
                   </Form.Item>
-                  <Form.Item name="groupPrice" label="团购价" rules={[{ required: true, message: '请输入团购价' }]}>
+                  <Form.Item
+                    name="groupPrice"
+                    label="团购价"
+                    dependencies={['productId']}
+                    extra="价格边界：原价由管理员定义，团购价必须低于所选商品的原价"
+                    rules={[
+                      { required: true, message: '请输入团购价' },
+                      ({ getFieldValue }) => ({
+                        validator(_, value) {
+                          const p = products.find((x) => x.id === getFieldValue('productId'))
+                          if (value == null || !p) return Promise.resolve()
+                          if (Number(value) >= Number(p.originPrice)) {
+                            return Promise.reject(new Error(`团购价必须低于原价 ¥${p.originPrice}`))
+                          }
+                          return Promise.resolve()
+                        }
+                      })
+                    ]}
+                  >
                     <InputNumber size="large" min={0.01} precision={2} style={{ width: '100%' }} addonBefore="¥" />
                   </Form.Item>
-                  <Form.Item name="targetCount" label="成团人数" rules={[{ required: true }]}>
+                  <Form.Item name="targetCount" label="成团目标（人）" rules={[{ required: true }]}>
                     <InputNumber size="large" min={2} max={100} style={{ width: '100%' }} />
                   </Form.Item>
                   <Form.Item name="limitPerUser" label="每人限购" rules={[{ required: true }]}>
@@ -439,7 +496,7 @@ export default function Leader() {
                     name="hours"
                     label="限时时长"
                     rules={[{ required: true, message: '请选择限时时长' }]}
-                    extra="单场团购最长 24 小时；到点未成团自动置为失败并退款"
+                    extra="单场团购最长 24 小时；倒计时内居民随时可参团，到点自动收团"
                   >
                     <Select<number>
                       size="large"
@@ -455,7 +512,7 @@ export default function Leader() {
                   <div className="gp-buy-bar" style={{ marginTop: 4 }}>
                     <b>限时开团说明</b>
                     <span className="gp-section-desc">
-                      活动创建后为「待开始」，到开团时间自动转为「进行中」；倒计时结束仍未满团则自动失败并退款。
+                      开团时间已到就立即进入「进行中」，居民全程可参团，抢完库存或倒计时结束即收团；提前终止才会逐笔退款。
                     </span>
                   </div>
                   <Button type="primary" size="large" htmlType="submit" style={{ marginTop: 16 }}>
@@ -473,28 +530,28 @@ export default function Leader() {
                     <Col xs={12} md={6}>
                       <div className="gp-stat-card stat-orange">
                         <div className="gp-stat-label">待结算</div>
-                        <div className="gp-stat-value">¥{comm?.pendingAmount ?? 0}</div>
-                        <div className="gp-stat-extra">成团未提货</div>
+                        <div className={statValueClass('¥' + (comm?.pendingAmount ?? 0))}>¥{comm?.pendingAmount ?? 0}</div>
+                        <div className="gp-stat-extra">已付款未提货</div>
                       </div>
                     </Col>
                     <Col xs={12} md={6}>
                       <div className="gp-stat-card stat-green">
                         <div className="gp-stat-label">已结算</div>
-                        <div className="gp-stat-value">¥{comm?.settledAmount ?? 0}</div>
+                        <div className={statValueClass('¥' + (comm?.settledAmount ?? 0))}>¥{comm?.settledAmount ?? 0}</div>
                         <div className="gp-stat-extra">居民已提货</div>
                       </div>
                     </Col>
                     <Col xs={12} md={6}>
                       <div className="gp-stat-card stat-purple">
                         <div className="gp-stat-label">已作废</div>
-                        <div className="gp-stat-value">¥{comm?.voidAmount ?? 0}</div>
+                        <div className={statValueClass('¥' + (comm?.voidAmount ?? 0))}>¥{comm?.voidAmount ?? 0}</div>
                         <div className="gp-stat-extra">售后退款订单</div>
                       </div>
                     </Col>
                     <Col xs={12} md={6}>
                       <div className="gp-stat-card stat-blue">
                         <div className="gp-stat-label">佣金单数</div>
-                        <div className="gp-stat-value">{comm?.orderCount ?? 0}</div>
+                        <div className={statValueClass(String(comm?.orderCount ?? 0))}>{comm?.orderCount ?? 0}</div>
                         <div className="gp-stat-extra">累计计入的订单</div>
                       </div>
                     </Col>
@@ -537,10 +594,50 @@ export default function Leader() {
                     <b>佣金规则</b>
                     <span className="gp-section-desc">
                       按自提点设定的比例（默认 5%，即 pickup_point.commission_rate）对订单实付金额计提；
-                      成团时生成「待结算」，居民核销提货后转「已结算」，售后退款则整单作废。
+                      居民付款成功即生成「待结算」，核销提货后转「已结算」，售后退款则整单作废。
                     </span>
                   </div>
                 </>
+              )
+            },
+            {
+              key: 'point',
+              label: '我的自提点',
+              children: (
+                <div style={{ maxWidth: 640, padding: '8px 0 12px' }}>
+                  {point ? (
+                    <>
+                      <Descriptions
+                        column={1}
+                        size="small"
+                        bordered
+                        items={[
+                          { key: 'status', label: '营业状态', children: point.status === 1 ? <Tag color="green">营业中</Tag> : <Tag color="red">已停用（管理员）</Tag> },
+                          { key: 'rate', label: '佣金比例', children: `${(Number(point.commissionRate) * 100).toFixed(1)}%（由管理员设置）` }
+                        ]}
+                      />
+                      <Form<PickupPointForm>
+                        form={pointForm}
+                        layout="vertical"
+                        style={{ marginTop: 16 }}
+                        onFinish={savePoint}
+                      >
+                        <Form.Item name="name" label="自提点名称" rules={[{ required: true, message: '请输入自提点名称' }, { max: 64 }]}>
+                          <Input size="large" placeholder="例如：桂花苑自提点" />
+                        </Form.Item>
+                        <Form.Item name="address" label="详细地址" rules={[{ required: true, message: '请输入详细地址' }, { max: 255 }]}>
+                          <Input size="large" placeholder="居民按这个地址来取货" />
+                        </Form.Item>
+                        <Button type="primary" htmlType="submit">保存自提点信息</Button>
+                      </Form>
+                      <p className="gp-section-desc" style={{ marginTop: 12 }}>
+                        团长可维护名称与地址；佣金比例、营业状态由管理员统一管理，停用后不能开新团。
+                      </p>
+                    </>
+                  ) : (
+                    <p className="gp-section-desc">当前账号尚未绑定自提点，请联系平台管理员绑定后再开团。</p>
+                  )}
+                </div>
               )
             }
           ]}

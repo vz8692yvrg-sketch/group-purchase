@@ -7,7 +7,7 @@
     <select id="selectOverview" resultType="com.campus.groupbuy.vo.StatsOverviewVO">
         SELECT
             (SELECT COUNT(*) FROM group_activity) AS activity_total,
-            (SELECT COUNT(*) FROM group_activity WHERE status = 2) AS success_count,
+            (SELECT COUNT(*) FROM group_activity WHERE grouped = 1) AS success_count,
             (SELECT COUNT(*) FROM group_activity WHERE status = 3) AS fail_count,
             (SELECT COUNT(*) FROM group_order WHERE status BETWEEN 1 AND 3) AS paid_orders,
             (SELECT IFNULL(SUM(amount), 0) FROM group_order WHERE status BETWEEN 1 AND 3) AS gmv,

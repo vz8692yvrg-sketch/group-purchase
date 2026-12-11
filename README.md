@@ -5,11 +5,11 @@
 
 ## 1. 项目简介
 
-社区团长开团、居民限时参团、达到成团人数后统一配送至自提点、居民凭核销码自提。
-系统的核心矛盾是「限时 + 限量 + 成团判定」，因此在实现上重点处理了：
+社区团长开团、居民在倒计时内参团、付款后统一配送至自提点、居民凭核销码自提。
+系统的核心矛盾是「限时 + 限量」，因此在实现上重点处理了：
 
 - **库存并发**：Redis Lua 原子预扣 + MySQL 条件更新（CAS）双保险，超卖不可能发生；
-- **成团判定**：支付回调即时判定 + 定时扫描兜底，到期未成团自动退款；
+- **限时限量 + 成团门槛**：倒计时内全程可参团，闸门是库存与截止时间；付款后订单进 `1 拼团中`，已付款人数达到成团目标才成团、订单转 `2 待提货`；到点仍没成团的，已付款订单逐单原路退款；
 - **幂等**：支付回调（`uk_out_trade_no`）、核销（`uk_order_id`）、一人一单（`uk_activity_user`）三处落库级幂等；
 - **缓存三大问题**：空值缓存防穿透、SETNX 互斥重建防击穿、TTL 抖动防雪崩；
 - **限流**：Redis ZSet 滑动窗口 + Lua，下单接口 5 次/秒/人，超限返回 429。
@@ -21,7 +21,9 @@
 1. **开团限时**：团长只能选 1/3/6/12/24 小时，服务端再校验一次，单场超过 24 小时直接返回
    `40001 单场团购最长 24 小时`，避免"限时团购"变成长销商品。
 2. **时间驱动状态**：`SettleService` 每 30 秒扫描，`status=0` 到点自动置为进行中，
-   `status=1` 过截止时间按支付人数判定成团或置失败并逐单退款；与支付回调共用 `casStatus`，
+   `status=1` 过截止时间置为已结束：已成团的已付款订单保持待提货，没成团的逐单退款，
+   同时关闭未支付订单并回补其占用的库存；
+   团长/管理员「提前终止」才逐单退款。与支付回调共用 `casStatus`，
    重复执行不会重复结算。
 3. **倒计时以服务端为准**：详情接口返回 `serverTime`，前端用它与本机时间的差做校准，
    用户改系统时间也不会出现"页面能买、下单被判已结束"；下单时 `assertOnSale` 再校验一次，
@@ -52,7 +54,7 @@ group-purchase/
 │   │   ├── common/               # Result / 错误码 / 全局异常 / 分页 / 状态机
 │   │   ├── config/               # 安全、Redis、Knife4j
 │   │   ├── security/             # JWT 工具、过滤器、当前用户
-│   │   ├── controller/           # 8 个控制器，23 个 RESTful 接口
+│   │   ├── controller/           # 16 个控制器，49 个 RESTful 接口
 │   │   ├── service/              # 业务接口与实现
 │   │   ├── mapper/               # MyBatis 接口（含 6 处动态 SQL）
 │   │   ├── entity/ dto/ vo/      # 三层数据对象，隔离 DB 与接口契约
@@ -61,7 +63,7 @@ group-purchase/
 │   │   ├── application.yml       # 公共配置（含多环境 profile 切换）
 │   │   ├── mapper/*.xml          # 动态 SQL
 │   │   └── db/schema.sql data.sql# 一键建库 + 演示数据
-│   └── src/test/java/            # 9 个单测类 + 8 个集成测试类，共 86 个用例
+│   └── src/test/java/            # 9 个单测类 + 9 个集成测试类，共 107 个用例
 ├── web/                          # 前端（React 18 + TypeScript + Vite + AntD）
 │   ├── src/types.ts              # 接口契约类型（Result / PageResult / ActivityVO / OrderVO …）
 │   ├── src/api.ts                # axios 实例 + 泛型 get/post 封装 + 401 处理
@@ -250,49 +252,78 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 
 | 账号 | 角色 | 说明 |
 | --- | --- | --- |
-| admin | ADMIN | 平台管理员，后台管理：团购管理（全平台活动）、订单管理（全平台订单）、运营看板、团长排行、导出 Excel |
-| leader01 / leader02 | LEADER | 自提点 1 / 2 团长，工作台：我的团购、本点居民的参团订单（可核销）、发起团购 |
+| admin | ADMIN | 平台管理员，后台管理：团购管理（全平台活动，可取消 / 提前结束）、订单管理、商品管理（原价定义权）、自提点管理（佣金比例 / 启停）、用户管理（封禁 / 解封）、公告、优惠券、售后审核、运营看板、团长排行、导出 Excel |
+| leader01 / leader02 | LEADER | 自提点 1 / 2 团长，工作台：发起团购（团购价须低于商品原价）、我的团购（可取消 / 提前结束）、参团居民订单（分拣 / 核销）、我的佣金、我的自提点（维护名称 / 地址） |
 | leader03 ~ leader24 | LEADER | 自提点 3~24 团长 |
-| user03 ~ user29 | RESIDENT | 居民，可参团、支付、取消、查看核销码 |
+| user03 ~ user29 | RESIDENT | 居民，可参团、支付、取消、领券、申请售后、查看核销码 |
 
-## 7. 接口一览（42 个）
+### 6.1 三角色权限边界
+
+三条铁律：**商品的定义权（原价 / 上下架）只在管理员，退款审批权只在管理员，核销交付权只在团长。**
+
+| 功能 | 居民 RESIDENT | 团长 LEADER | 管理员 ADMIN |
+| --- | --- | --- | --- |
+| 创建商品 / 定原价 / 上下架 | ✗ | ✗ | ✓（独占） |
+| 开团（选品 + 团购价低于原价） | ✗ | ✓（仅本自提点） | ✗ |
+| 活动状态变更 | ✗ | ✓（仅本点位活动） | ✓（全平台任意活动） |
+| 下单 / 支付 / 取消订单 | ✓（仅本人订单） | ✗ | ✗ |
+| 领券 / 用券 | ✓ | ✗ | ✗ |
+| 发起售后申请 | ✓（仅本人订单） | ✗ | ✗ |
+| 售后审批与退款 | ✗ | ✗ | ✓（独占） |
+| 分拣单 / 核销提货码 | ✗ | ✓（仅本点位，独占） | ✗ |
+| 查看订单 | 仅自己的 | 仅本点位的 | 全平台 |
+| 自提点信息 | 只能选择绑定 | 维护自己的名称 / 地址 | 查看全部 + 佣金比例 + 启停 |
+| 佣金 | ✗ | 看自己的（只读） | 设比例 + 全平台明细 / 排行 |
+| 用户账号管理 | ✗ | ✗ | ✓（不能操作自己与管理员账号） |
+
+> 提前终止进行中的活动（团长限本点位、管理员不限）会复用结算逻辑：已支付订单逐单自动退款、未支付订单关闭。
+> 「已结束」只能由倒计时到点自动收团，任何角色都不能手动设置；成团与否按「已付款人数 ≥ 成团目标」自动判定，成团后订单才转待提货。
+
+## 7. 接口一览（49 个）
 
 | 方法 | 路径 | 说明 | 权限 |
 | --- | --- | --- | --- |
 | POST | /api/auth/register | 注册（只能注册居民/团长） | 公开 |
-| POST | /api/auth/login | 登录，返回 access + refresh | 公开 |
-| POST | /api/auth/refresh | 刷新令牌 | 公开 |
+| POST | /api/auth/login | 登录，返回 access + refresh（封禁账号拒绝） | 公开 |
+| POST | /api/auth/refresh | 刷新令牌（封禁账号拒绝） | 公开 |
 | GET | /api/users/me | 当前用户信息 | 登录 |
 | GET | /api/products | 在售商品列表 | 登录 |
 | GET | /api/activities | 活动组合条件分页 | 公开 |
 | GET | /api/activities/{id} | 活动详情（走缓存） | 公开 |
-| POST | /api/activities | 团长开团 | LEADER |
-| PATCH | /api/activities/{id}/status | 活动状态变更（状态机） | LEADER |
-| POST | /api/orders | 参团下单（限流 + 预扣 + CAS） | RESIDENT / LEADER |
-| GET | /api/orders | 我的订单分页 | 登录 |
-| GET | /api/orders/{id} | 订单详情 | 本人 |
-| POST | /api/orders/{id}/cancel | 取消未支付订单 | 本人 |
+| POST | /api/activities | 团长开团（团购价必须低于商品原价） | LEADER |
+| PATCH | /api/activities/{id}/status | 活动状态变更（状态机；1→3 自动退款） | LEADER（本点位）/ ADMIN（全平台） |
+| POST | /api/orders | 参团下单（限流 + 预扣 + CAS） | RESIDENT |
+| GET | /api/orders | 我的订单分页 | RESIDENT |
+| GET | /api/orders/{id} | 订单详情 | RESIDENT（本人） |
+| POST | /api/orders/{id}/cancel | 取消未支付订单 | RESIDENT（本人） |
 | POST | /api/payments/callback | 支付回调（验签 + 幂等） | 公开（验签） |
-| GET | /api/payments/sign | 生成回调签名（演示用，仅本人订单） | 登录 |
+| GET | /api/payments/sign | 生成回调签名（演示用，仅本人订单） | RESIDENT |
 | GET | /api/verify-tasks | 本自提点待核销 | LEADER |
 | GET | /api/leader/orders | 本自提点居民的参团订单（按活动、状态筛选） | LEADER |
 | POST | /api/orders/{id}/verify | 核销提货（幂等） | LEADER |
+| GET | /api/leader/pickup-point | 我的自提点（含佣金比例，只读） | LEADER |
+| PUT | /api/leader/pickup-point | 维护我的自提点名称 / 地址 | LEADER |
+| GET | /api/admin/pickup-points | 全部自提点（含团长信息） | ADMIN |
+| PUT | /api/admin/pickup-points/{id}/commission-rate | 设置佣金比例（0~50%） | ADMIN |
+| PATCH | /api/admin/pickup-points/{id}/status | 启用 / 停用自提点（停用后不能开新团） | ADMIN |
+| GET | /api/admin/users | 用户分页（用户名 / 姓名 / 手机号搜索） | ADMIN |
+| PATCH | /api/admin/users/{id}/status | 封禁 / 解封（不能操作自己与管理员） | ADMIN |
 | GET | /api/admin/stats/overview | 运营看板 | ADMIN |
 | GET | /api/admin/stats/leaders | 团长业绩排行 | ADMIN |
 | GET | /api/admin/stats/refunds | 退款对账明细 | ADMIN |
 | GET | /api/admin/stats/export | 导出订单 Excel | ADMIN |
 | GET | /api/admin/stats/orders | 全平台订单分页（按活动、商品、状态筛选） | ADMIN |
-| GET | /api/coupons | 可领取的优惠券列表 | 登录 |
-| POST | /api/coupons/{id}/receive | 领取优惠券（每人每券限 1 张，CAS 扣总量） | RESIDENT / LEADER |
-| GET | /api/my-coupons | 我的券分页（未使用 / 已使用 / 已过期） | 登录 |
-| GET | /api/my-coupons/usable?amount= | 当前订单金额下可用的券 | 登录 |
+| GET | /api/coupons | 可领取的优惠券列表 | RESIDENT |
+| POST | /api/coupons/{id}/receive | 领取优惠券（每人每券限 1 张，CAS 扣总量） | RESIDENT |
+| GET | /api/my-coupons | 我的券分页（未使用 / 已使用 / 已过期） | RESIDENT |
+| GET | /api/my-coupons/usable?amount= | 当前订单金额下可用的券 | RESIDENT |
 | GET | /api/admin/coupons | 后台券列表（按名称、状态筛选） | ADMIN |
 | POST | /api/admin/coupons | 发行优惠券 | ADMIN |
 | PUT | /api/admin/coupons/{id} | 修改优惠券 | ADMIN |
 | PATCH | /api/admin/coupons/{id}/status?status= | 上架 / 下架券 | ADMIN |
 | DELETE | /api/admin/coupons/{id} | 删除券（已被领取则拒绝） | ADMIN |
-| POST | /api/refunds | 提交售后申请（仅已支付/待成团订单，一单一申请） | 本人 |
-| GET | /api/refunds/mine | 我的售后记录 | 登录 |
+| POST | /api/refunds | 提交售后申请（仅已支付/待提货订单，一单一申请） | RESIDENT（本人） |
+| GET | /api/refunds/mine | 我的售后记录 | RESIDENT |
 | GET | /api/admin/refunds?status=&keyword= | 后台售后列表 | ADMIN |
 | POST | /api/admin/refunds/{id}/audit | 审核售后（通过则退款 + 退券 + 作废佣金） | ADMIN |
 | GET | /api/admin/refunds/pending-count | 待审核售后数量（红点） | ADMIN |
@@ -303,7 +334,8 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 | GET | /api/admin/commissions/rank | 团长佣金排行 | ADMIN |
 
 > `GET /api/activities` 支持 `scope=mine`：团长在「我的团购」里只查到自己发起的活动。
-> 下单接口同时放行居民与团长（团长自己也会买东西）；管理员只做平台运营，下单返回 403。
+> 购物链路（下单 / 支付 / 领券 / 售后发起）仅居民可用；团长是纯运营角色（开团 + 履约 + 佣金），管理员是纯管理角色，二者下单均返回 403。
+> 前端路由同样按角色隔离：居民 / 团长 / 管理员直接敲 URL 也进不了对方的页面，后端注解鉴权兜底。
 
 ### 7.1 交易闭环规则（优惠券 / 售后 / 佣金）
 
@@ -316,14 +348,14 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 
 **售后**
 
-- 只有 `已支付(1)` 和 `待成团(2)` 的订单能申请；`order_id` 唯一索引保证一单一申请。
+- 只有 `已支付(1)` 和 `待提货(2)` 的订单能申请；`order_id` 唯一索引保证一单一申请。
 - 审核通过时在一个事务里做五件事：订单置 `5 已退款`、写 `refund_record` 流水、回补活动库存、退还优惠券、该单佣金置 `2 作废`。
-- 已核销、已成团、已退款的订单都不允许再申请。
+- 已核销、已退款的订单都不允许再申请。
 
 **团长佣金**
 
 - 计提基数 = 订单**实付金额**（用券后），比例取 `pickup_point.commission_rate`（默认 5%），支持按自提点差异化。
-- 成团时 `issueForActivity` 用 `INSERT ... SELECT ... ON DUPLICATE KEY UPDATE` 批量计提，状态 `0 待结算`；重复触发幂等。
+- 付款回调时 `issueForActivity` 用 `INSERT ... SELECT ... ON DUPLICATE KEY UPDATE` 批量计提，状态 `0 待结算`；重复触发幂等。
 - 团长核销提货后转 `1 已结算`；订单退款则转 `2 已作废`，不计入团长收益。
 - 团长工作台「我的佣金」可看三类汇总与逐单明细，管理员后台可看全平台佣金与团长排行。
 
@@ -331,13 +363,15 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 
 ```bash
 cd D:\group-purchase\server
-mvn test           # 86 个用例，全部通过
+mvn test           # 107 个用例，全部通过
 ```
 
-- 单元测试 9 个类：状态机、JWT、认证、活动、下单、支付、核销、成团、缓存
-- 集成测试 5 个类：认证 / 活动 / 订单 / 统计导出 / 缓存（MockMvc + 真实 MySQL + 真实 Redis）
+- 单元测试 9 个类：状态机、JWT、认证、活动、下单、支付、核销、收团、缓存
+- 集成测试 9 个类：认证 / 活动 / 订单 / 统计导出 / 缓存 / 角色边界（MockMvc + 真实 MySQL + 真实 Redis）
+- 角色边界测试（RoleBoundaryApiTest 等 17 个新增用例）覆盖：团长下单 / 领券 / 售后被拒、居民访问后台被拒、
+  团长跨点位操作被拒、管理员监管任意活动、封禁后登录被拒、佣金比例与自提点管理的越权拦截
 - 集成测试使用 `src/test/resources/application-test.yml` 中的测试专用库/Redis 与测试密钥，不依赖开发环境变量
-- 覆盖率报告：`target/site/jacoco/index.html`，整体行覆盖 57.9%（842/1454），核心 Service 55%—100%
+- 覆盖率报告：`target/site/jacoco/index.html`，整体行覆盖 56.2%（965/1718），核心交易 Service（活动 93% / 下单 55.9% / 支付 77.8% / 核销 97.1% / 结算 63.5% / 认证 65%）均不低于 50%
 
 压测脚本：`docs/stress.py`（200 线程抢 1000 库存）
 

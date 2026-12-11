@@ -18,7 +18,7 @@ const REFUND_STATUS: Record<number, StatusMeta> = {
 
 const STATUS: Record<number, StatusMeta> = {
   0: { text: '待支付', color: 'orange' },
-  1: { text: '待成团', color: 'blue' },
+  1: { text: '拼团中', color: 'gold' },
   2: { text: '待提货', color: 'green' },
   3: { text: '已核销', color: 'default' },
   4: { text: '已取消', color: 'default' },
@@ -59,7 +59,7 @@ export default function Orders() {
     await post<null>('/payments/callback', {
       orderId: row.id, outTradeNo, amount: row.amount, sign
     })
-    message.success('模拟支付成功，等待成团')
+    message.success('支付成功，已参团；满成团人数后订单转为待提货')
     load(page)
   }
 

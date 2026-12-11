@@ -10,8 +10,8 @@ import com.campus.groupbuy.mapper.GroupActivityMapper;
 import com.campus.groupbuy.mapper.GroupOrderMapper;
 import com.campus.groupbuy.mapper.PaymentRecordMapper;
 import com.campus.groupbuy.security.CurrentUser;
+import com.campus.groupbuy.service.CommissionService;
 import com.campus.groupbuy.service.PaymentService;
-import com.campus.groupbuy.service.SettleService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,15 +31,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
 
-    /** 活动状态：待开始 / 进行中 / 已成团 / 已失败 */
+    /** 活动状态：待开始 / 进行中 / 已结束 / 已终止 */
     private static final int ACTIVITY_PENDING = 0;
-    private static final int ACTIVITY_FORMED = 2;
-    private static final int ACTIVITY_FAILED = 3;
+    private static final int ACTIVITY_TERMINATED = 3;
 
     private final GroupOrderMapper orderMapper;
     private final GroupActivityMapper activityMapper;
     private final PaymentRecordMapper paymentRecordMapper;
-    private final SettleService settleService;
+    private final CommissionService commissionService;
 
     /** 生产环境由 PAY_SECRET 环境变量注入；未配置时启动期生成临时密钥，不落盘、不进仓库 */
     @Value("${app.pay.secret:}")
@@ -71,15 +70,16 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BizException(ResultCode.PARAM_ERROR, "回调金额与订单金额不一致");
         }
 
-        // 2. 活动状态校验：已失败/未开始的活动不再接受支付，避免为死掉的团收款
+        // 2. 活动状态校验：已终止的活动不再接受支付，避免为死掉的团收款
         GroupActivity activity = activityMapper.selectById(order.getActivityId());
         if (activity == null) {
             throw new BizException(ResultCode.NOT_FOUND, "活动不存在");
         }
-        if (activity.getStatus() == ACTIVITY_FAILED) {
-            throw new BizException(ResultCode.ILLEGAL_STATE, "活动未成团已失败，支付通道已关闭");
+        if (activity.getStatus() == ACTIVITY_TERMINATED) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "活动已终止，支付通道已关闭");
         }
-        if (activity.getStatus() == ACTIVITY_PENDING) {
+        if (activity.getStatus() == ACTIVITY_PENDING
+                && LocalDateTime.now().isBefore(activity.getStartTime())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "活动尚未开始，不能支付");
         }
 
@@ -105,13 +105,27 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("支付成功 orderId={} outTradeNo={} amount={}",
                 order.getId(), request.getOutTradeNo(), request.getAmount());
 
-        // 5. 成团判定：活动若在支付前已成团，直接把本单推进为待提货，否则触发即时结算
-        if (activity.getStatus() == ACTIVITY_FORMED) {
+        // 5. 成团判定：付款先落在「已支付（拼团中）」，已付款人数达到成团目标才转「待提货」。
+        //    已成团的活动后续再付款，直接进待提货；没成团就一直挂着，到点由定时任务统一退款。
+        boolean grouped = activity.getGrouped() != null && activity.getGrouped() == 1;
+        if (grouped) {
             orderMapper.casStatus(order.getId(), 1, 2);
-            log.info("活动已成团，订单直接进入待提货 orderId={}", order.getId());
         } else {
-            settleService.trySettle(order.getActivityId());
+            int paid = orderMapper.countPaid(order.getActivityId());
+            if (paid >= activity.getTargetCount()) {
+                activityMapper.markGrouped(order.getActivityId());
+                // 本单和之前已付款的订单一起转待提货，团长才能凭核销码发货
+                orderMapper.promotePaidToReady(order.getActivityId());
+                grouped = true;
+                log.info("成团 activityId={} 已付款人数={} 目标={}",
+                        order.getActivityId(), paid, activity.getTargetCount());
+            }
         }
+        // 佣金按成团后的待提货订单计提：没成团不产生佣金
+        if (grouped) {
+            commissionService.issueForActivity(order.getActivityId());
+        }
+        log.info("支付成功 orderId={} 已成团={}", order.getId(), grouped);
     }
 
     @Override

@@ -8,7 +8,7 @@ import java.util.Set;
  */
 public final class StateMachine {
 
-    /** 团购活动：0 待开始 / 1 进行中 / 2 已成团 / 3 已失败 */
+    /** 团购活动：0 待开始 / 1 进行中 / 2 已结束（到点正常收团） / 3 已终止（提前终止并退款） */
     private static final Map<Integer, Set<Integer>> ACTIVITY = Map.of(
             0, Set.of(1, 3),
             1, Set.of(2, 3),

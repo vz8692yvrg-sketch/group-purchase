@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Button, Tag, message, Alert, Row, Col, Progress, Select } from 'antd'
+import { Card, Button, Tag, message, Alert, Row, Col, Progress, Select, Modal, Descriptions } from 'antd'
 import {
   ArrowLeftOutlined, EnvironmentOutlined, TeamOutlined, ShoppingCartOutlined,
   MinusOutlined, PlusOutlined, FireFilled, ThunderboltFilled
@@ -18,8 +18,8 @@ interface StatusMeta {
 const STATUS: Record<number, StatusMeta> = {
   0: { text: '待开始', color: 'gold' },
   1: { text: '进行中', color: 'green' },
-  2: { text: '已成团', color: 'blue' },
-  3: { text: '已失败', color: 'red' }
+  2: { text: '已结束', color: 'blue' },
+  3: { text: '已终止', color: 'red' }
 }
 
 const toneOf = (id: number) => 'tone-' + (id % 5)
@@ -33,6 +33,9 @@ export default function ActivityDetail() {
   // 优惠券：下单前按「团购价 × 数量」筛出可用券
   const [coupons, setCoupons] = useState<UserCouponVO[]>([])
   const [couponId, setCouponId] = useState<number | undefined>(undefined)
+  // 下单后直接在当前页收款，不再把用户甩到「我的订单」里找单
+  const [payOrder, setPayOrder] = useState<{ id: number; amount: number; qty: number } | null>(null)
+  const [paying, setPaying] = useState(false)
 
   const load = async () => {
     const d = await get<ActivityVO>('/activities/' + id)
@@ -50,8 +53,12 @@ export default function ActivityDetail() {
     get<UserCouponVO[]>('/my-coupons/usable', { amount: originAmount })
       .then((list) => {
         setCoupons(list)
-        // 数量变了导致券不再满足门槛时，自动取消选择
-        setCouponId((prev) => (prev && list.some((x) => x.id === prev) ? prev : undefined))
+        // 自动带出最优惠的一张：后端按「面额降序、同额先到期」返回，第一条即最省；
+        // 用户手动换过券就保留他的选择，只有券不再满足门槛时才重置
+        setCouponId((prev) => {
+          if (prev && list.some((x) => x.id === prev)) return prev
+          return list.length > 0 ? list[0].id : undefined
+        })
       })
       .catch(() => setCoupons([]))
   }, [data?.id, data?.status, originAmount])
@@ -64,8 +71,8 @@ export default function ActivityDetail() {
         quantity: qty,
         userCouponId: couponId
       })
-      message.success('下单成功，订单号 ' + orderId + '，请到「我的订单」完成支付')
-      navigate('/orders')
+      // 下单成功立刻拉起收银台，用户在这一步就把钱付掉
+      setPayOrder({ id: orderId, amount: payable, qty })
     } catch {
       // 失败提示（限购、库存不足、重复参团等）由请求拦截器统一弹出，这里只负责收尾
     } finally {
@@ -73,14 +80,44 @@ export default function ActivityDetail() {
     }
   }
 
+  const payNow = async () => {
+    if (!payOrder) return
+    setPaying(true)
+    try {
+      const outTradeNo = 'WEB' + payOrder.id + '_' + Date.now()
+      const sign = await get<string>('/payments/sign', {
+        orderId: payOrder.id, outTradeNo, amount: payOrder.amount
+      })
+      await post<null>('/payments/callback', {
+        orderId: payOrder.id, outTradeNo, amount: payOrder.amount, sign
+      })
+      const fresh = await get<ActivityVO>('/activities/' + id)
+      setData(fresh)
+      const left = Math.max(0, (fresh.targetCount ?? 0) - (fresh.paidCount ?? 0))
+      message.success(
+        fresh.grouped === 1
+          ? '支付成功，本团已成团，凭核销码到自提点提货'
+          : `支付成功，已参团${left > 0 ? '，还差 ' + left + ' 人成团' : ''}`
+      )
+      setPayOrder(null)
+    } finally {
+      setPaying(false)
+    }
+  }
+
   if (!data) {
     return <Card className="gp-page-card" loading style={{ minHeight: 420 }} />
   }
 
-  const meta = STATUS[data.status] ?? STATUS[0]
+  const meta = data.status === 1
+    ? (data.grouped === 1 ? { text: '已成团', color: 'green' } : { text: '拼团中', color: 'gold' })
+    : (STATUS[data.status] ?? STATUS[0])
   const percent = Math.min(100, Math.round((data.sold / Math.max(data.stock, 1)) * 100))
   const remain = Math.max(0, data.stock - data.sold)
-  const onSale = data.status === 1
+  const soldOut = remain <= 0
+  const running = data.status === 1
+  // 限时 + 限量：进行中且还有库存才可下单，售罄即收口
+  const onSale = running && !soldOut
   const notStarted = data.status === 0
   const saved = Math.max(0, Number((data.originPrice - data.groupPrice).toFixed(2)))
   const chosenCoupon = coupons.find((x) => x.id === couponId)
@@ -110,20 +147,24 @@ export default function ActivityDetail() {
             </div>
           </div>
 
-          {/* 限时说明：把「限时 + 限量 + 成团」三条规则摆在页面上 */}
+          {/* 限时说明：把「限时 + 限量 + 自提」三条规则摆在页面上 */}
           <div className="gp-rule-card">
             <div className="gp-rule-title">这场拼团的规则</div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">1</span>
-              <span>限时：{onSale ? '倒计时结束即截止，' : ''}到点未成团自动退款</span>
+              <span>限时：倒计时内随时可参团，到点自动收团</span>
             </div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">2</span>
-              <span>限量：全场仅 {data.stock} 件，当前剩 {remain} 件</span>
+              <span>限量：全场仅 {data.stock} 件，当前剩 {remain} 件，抢完即止</span>
             </div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">3</span>
-              <span>成团：满 {data.targetCount} 人付款即成团，到自提点凭码取货</span>
+              <span>成团：满 {data.targetCount} 人付款才成团，成团后凭核销码到自提点取货</span>
+            </div>
+            <div className="gp-rule-item">
+              <span className="gp-rule-no">4</span>
+              <span>退款：到点还没凑满 {data.targetCount} 人，已付的钱原路退回</span>
             </div>
           </div>
         </Col>
@@ -132,19 +173,20 @@ export default function ActivityDetail() {
           <Card className="gp-page-card">
             <div className="gp-flash-head">
               <span className="gp-flash-tag"><FireFilled /> 限时拼团</span>
-              {onSale && <span className="gp-flash-label">距结束</span>}
+              {running && <span className="gp-flash-label">距结束</span>}
               {notStarted && <span className="gp-flash-label">距开始</span>}
-              {(onSale || notStarted) && (
+              {(running || notStarted) && (
                 <Countdown
                   size="lg"
-                  prefix={onSale ? '剩' : '待开团'}
-                  target={onSale ? data.endTime : data.startTime}
+                  prefix={running ? '剩' : '待开团'}
+                  target={running ? data.endTime : data.startTime}
                   serverTime={data.serverTime}
                 />
               )}
-              {!onSale && !notStarted && (
-                <span className="gp-flash-label">本场已{meta.text}</span>
+              {!running && !notStarted && (
+                <span className="gp-flash-label">本场{meta.text}</span>
               )}
+              {running && soldOut && <span className="gp-flash-label">库存已抢完</span>}
             </div>
 
             <h2 style={{ margin: '10px 0 0', fontSize: 24, fontWeight: 800 }}>{data.productName}</h2>
@@ -172,8 +214,15 @@ export default function ActivityDetail() {
 
             <div style={{ marginTop: 8 }}>
               <div className="gp-info-row">
-                <span className="gp-info-label"><TeamOutlined /> 成团人数</span>
-                <span className="gp-info-value">{data.targetCount} 人</span>
+                <span className="gp-info-label"><TeamOutlined /> 成团目标</span>
+                <span className="gp-info-value">
+                  {data.targetCount} 人
+                  <span className="gp-section-desc">
+                    {data.grouped === 1
+                      ? `（已成团，${data.paidCount ?? 0} 人付款）`
+                      : `（已参团 ${data.paidCount ?? 0} 人，还差 ${Math.max(0, data.targetCount - (data.paidCount ?? 0))} 人）`}
+                  </span>
+                </span>
               </div>
               <div className="gp-info-row">
                 <span className="gp-info-label">每人限购</span>
@@ -218,7 +267,6 @@ export default function ActivityDetail() {
                 <div className="gp-coupon-pick">
                   <span className="gp-info-label">优惠券</span>
                   <Select<number>
-                    allowClear
                     style={{ minWidth: 210 }}
                     placeholder={coupons.length > 0 ? `有 ${coupons.length} 张可用` : '暂无可用券'}
                     value={couponId}
@@ -233,6 +281,12 @@ export default function ActivityDetail() {
                     {discount > 0 ? `（已减 ¥${discount}）` : ''}
                   </span>
                 </div>
+                {coupons.length > 0 && (
+                  <span className="gp-section-desc">
+                    已自动为你选中最优惠的券
+                    {chosenCoupon ? `「${chosenCoupon.name}」，省 ¥${discount}` : ''}，下单即抵扣
+                  </span>
+                )}
                 <Button
                   type="primary"
                   size="large"
@@ -242,7 +296,7 @@ export default function ActivityDetail() {
                 >
                   立即参团
                 </Button>
-                <span className="gp-section-desc">下单后请到「我的订单」完成支付</span>
+                <span className="gp-section-desc">付款后先算拼团中，满 {data.targetCount} 人成团才可提货；到点没成团自动退款</span>
               </div>
             ) : (
               <Alert
@@ -250,15 +304,52 @@ export default function ActivityDetail() {
                 type="info"
                 showIcon
                 message={
-                  notStarted
-                    ? '本场还没开始，到点后即可参团，可先记住截止时间'
-                    : `当前活动状态为「${meta.text}」，暂不可参团`
+                  soldOut && data.status === 1
+                    ? '本场已经抢完，库存清零，看看其他团购吧'
+                    : notStarted
+                      ? '本场还没开始，到点后即可参团，可先记住截止时间'
+                      : `当前活动状态为「${meta.text}」，暂不可参团`
                 }
               />
             )}
           </Card>
         </Col>
       </Row>
+
+      {/* 收银台：下单后原地支付，不用再去订单列表找这一单 */}
+      <Modal
+        open={payOrder !== null}
+        title="订单支付"
+        okText="确认支付（模拟）"
+        cancelText="稍后支付"
+        confirmLoading={paying}
+        onOk={payNow}
+        onCancel={() => {
+          setPayOrder(null)
+          message.info('订单已保留，可在「我的订单」里继续支付')
+          navigate('/orders')
+        }}
+        maskClosable={false}
+      >
+        {payOrder && (
+          <>
+            <Descriptions column={1} size="small" style={{ marginTop: 8 }}>
+              <Descriptions.Item label="商品">{data.productName}</Descriptions.Item>
+              <Descriptions.Item label="数量">{payOrder.qty} 件</Descriptions.Item>
+              <Descriptions.Item label="订单号">GP{String(payOrder.id).padStart(8, '0')}</Descriptions.Item>
+              <Descriptions.Item label="应付金额">
+                <b className="gp-amount">¥{payOrder.amount}</b>
+              </Descriptions.Item>
+            </Descriptions>
+            <Alert
+              style={{ marginTop: 6, borderRadius: 12 }}
+              type="warning"
+              showIcon
+              message={`付款后订单先进入「拼团中」，满 ${data.targetCount} 人成团才会转为「待提货」；到点没成团自动退款`}
+            />
+          </>
+        )}
+      </Modal>
     </div>
   )
 }
