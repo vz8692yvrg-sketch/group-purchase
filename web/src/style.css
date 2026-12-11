@@ -625,6 +625,11 @@ body {
   gap: 10px;
 }
 
+/* 可点的商品单元格：团长点商品图/名称打开商品详情 */
+.gp-cell-clickable { cursor: pointer; }
+.gp-cell-clickable:hover b { color: #ff4d2e; }
+.gp-cell-clickable:hover .gp-thumb { opacity: 0.85; }
+
 .gp-thumb {
   flex: 0 0 auto;
   width: 44px;

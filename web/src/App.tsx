@@ -28,7 +28,8 @@ function Shell() {
   // 三种角色进入系统后的首页不同：管理员 → 后台管理，团长 → 团长工作台，居民 → 团购活动
   const isAdmin = hasRole('ADMIN')
   const isLeader = hasRole('LEADER')
-  const home = isAdmin ? '/admin' : isLeader ? '/leader' : '/activities'
+  const isResident = hasRole('RESIDENT')
+  const home = isAdmin ? '/admin' : isLeader ? '/leader' : isResident ? '/activities' : '/profile'
 
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY)
@@ -51,8 +52,8 @@ function Shell() {
         </div>
 
         <nav className="gp-nav">
-          {/* 管理员只负责平台管理，不显示居民用的「团购活动 / 我的订单」 */}
-          {!isAdmin && (
+          {/* 角色边界：居民只管购物，团长只管本点位履约，管理员只管平台运营，互不串门 */}
+          {isResident && (
             <NavLink to="/activities" className={navClass}>
               <ShopOutlined />
               <span>团购活动</span>
@@ -64,13 +65,13 @@ function Shell() {
               <span>团长工作台</span>
             </NavLink>
           )}
-          {!isAdmin && (
+          {isResident && (
             <NavLink to="/coupons" className={navClass}>
               <GiftOutlined />
               <span>优惠券</span>
             </NavLink>
           )}
-          {!isAdmin && (
+          {isResident && (
             <NavLink to="/orders" className={navClass}>
               <ProfileOutlined />
               <span>我的订单</span>
@@ -104,10 +105,11 @@ function Shell() {
 
       <main className="gp-content">
         <Routes>
-          <Route path="/activities" element={<Activities />} />
-          <Route path="/activities/:id" element={<ActivityDetail />} />
-          <Route path="/orders" element={<Orders />} />
-          <Route path="/coupons" element={<Coupons />} />
+          {/* 购物相关页面仅居民可进；团长 / 管理员直接敲 URL 也会被弹回各自首页 */}
+          <Route path="/activities" element={isResident ? <Activities /> : <Navigate to={home} />} />
+          <Route path="/activities/:id" element={isResident ? <ActivityDetail /> : <Navigate to={home} />} />
+          <Route path="/orders" element={isResident ? <Orders /> : <Navigate to={home} />} />
+          <Route path="/coupons" element={isResident ? <Coupons /> : <Navigate to={home} />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/leader" element={isLeader ? <Leader /> : <Navigate to={home} />} />
           <Route path="/admin" element={isAdmin ? <Admin /> : <Navigate to={home} />} />

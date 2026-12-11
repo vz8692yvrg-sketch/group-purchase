@@ -41,11 +41,12 @@ public interface UserCouponMapper {
             + "</script>")
     List<UserCouponVO> pageMine(@Param("userId") Long userId, @Param("status") Integer status);
 
-    /** 下单可选券：未使用、未过期、门槛满足，面额大的优先 */
+    /** 下单可选券：未使用、券在发放中、未过期、门槛满足；面额大的优先，同额先到期的优先 */
     @Select("SELECT uc.id, uc.coupon_id, c.name, c.threshold, c.amount, c.end_time, uc.status "
             + "FROM user_coupon uc JOIN coupon c ON c.id = uc.coupon_id "
-            + "WHERE uc.user_id = #{userId} AND uc.status = 0 AND c.end_time >= NOW() "
-            + "AND c.threshold <= #{amount} ORDER BY c.amount DESC")
+            + "WHERE uc.user_id = #{userId} AND uc.status = 0 AND c.status = 1 "
+            + "AND c.end_time >= NOW() "
+            + "AND c.threshold <= #{amount} ORDER BY c.amount DESC, c.end_time ASC")
     List<UserCouponVO> listUsable(@Param("userId") Long userId, @Param("amount") BigDecimal amount);
 }
 

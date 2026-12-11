@@ -828,7 +828,7 @@ INSERT INTO payment_record(order_id, out_trade_no, amount, pay_status, callback_
 
 INSERT INTO verify_record(order_id, leader_user_id, verify_time, client_ip) SELECT o.id, (o.activity_id % 2) + 2, o.verify_time, '192.168.1.10' FROM group_order o WHERE o.status = 3;
 
-INSERT INTO refund_record(order_id, activity_id, amount, status, reason) SELECT o.id, o.activity_id, o.amount, 1, '活动到期未成团，系统自动退款' FROM group_order o WHERE o.status = 5;
+INSERT INTO refund_record(order_id, activity_id, amount, status, reason) SELECT o.id, o.activity_id, o.amount, 1, '活动提前终止，系统原路退款' FROM group_order o WHERE o.status = 5;
 
 INSERT INTO stock_log(activity_id, order_id, source, before_stock, after_stock, created_at) SELECT o.activity_id, o.id, 'DB', a.stock - a.sold + o.quantity, a.stock - a.sold, o.created_at FROM group_order o JOIN group_activity a ON a.id = o.activity_id WHERE o.status <> 4;
 
@@ -862,3 +862,33 @@ INSERT INTO coupon(name, threshold, amount, total, received, start_time, end_tim
 ('新人无门槛券', 0.00, 2.00, 200, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY), 1),
 ('满20减3元券', 20.00, 3.00, 300, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 90 DAY), 1),
 ('满50减8元券', 50.00, 8.00, 200, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 90 DAY), 1);
+
+-- ---------------------------------------------------------------------
+-- 商品分类与计价单位归位
+-- data.sql 上面是按 id 轮着塞分类的（火龙果会被归到「时令蔬菜」），
+-- 计价单位也没显式写，全靠列默认值「份」。这里统一改成和品名匹配的值，
+-- 避免新环境初始化后商品列表的分类、单位一上来就是错的。
+-- ---------------------------------------------------------------------
+UPDATE product SET category = CASE
+    WHEN id IN (1, 10, 17, 26, 31, 39) THEN '时令蔬菜'
+    WHEN id IN (2, 9, 18, 25, 32, 40)  THEN '新鲜水果'
+    WHEN id IN (3, 11, 19, 27, 33)     THEN '肉禽蛋品'
+    WHEN id IN (4, 12, 20, 28, 34)     THEN '水产海鲜'
+    WHEN id IN (5, 13, 21, 29, 35)     THEN '乳品烘焙'
+    WHEN id IN (6, 14, 22, 36)         THEN '粮油调味'
+    WHEN id IN (7, 15, 23, 37)         THEN '冷冻速食'
+    WHEN id IN (8, 16, 24, 30, 38)     THEN '日用百货'
+    ELSE category END;
+
+UPDATE product SET unit = CASE
+    WHEN id IN (1, 2, 9, 10, 11, 17, 18, 20, 25, 26, 27, 31, 32, 34, 39, 40) THEN '斤'
+    WHEN id IN (3, 19, 23, 33, 35) THEN '盒'
+    WHEN id IN (4, 5) THEN '箱'
+    WHEN id IN (12, 13, 14, 22, 28, 29, 37) THEN '袋'
+    WHEN id IN (6, 15, 7, 8) THEN '袋'
+    WHEN id IN (21, 30) THEN '瓶'
+    WHEN id IN (36) THEN '桶'
+    WHEN id IN (24) THEN '提'
+    WHEN id IN (38) THEN '卷'
+    WHEN id IN (16) THEN '盒'
+    ELSE unit END;

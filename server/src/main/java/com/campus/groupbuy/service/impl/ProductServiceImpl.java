@@ -46,6 +46,25 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    public Product detail(Long id) {
+        Product product = productMapper.selectById(id);
+        if (product == null) {
+            throw new BizException(ResultCode.NOT_FOUND, "商品不存在");
+        }
+        return product;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createByLeader(ProductForm form) {
+        // 团长自己上架的商品：直接按在售处理，不用等管理员审核，创建完马上能开团
+        Product product = toEntity(null, form);
+        product.setStatus(1);
+        productMapper.insert(product);
+        return product.getId();
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(ProductForm form) {
         Product product = toEntity(null, form);

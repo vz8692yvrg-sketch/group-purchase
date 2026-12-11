@@ -250,6 +250,15 @@ export interface StatsOverviewVO {
 
 export interface CreateActivityForm {
   productId: number
+  /** 商品来源：platform 平台已有商品 / new 团长自己上架的新商品 */
+  source?: 'platform' | 'new'
+  /** 团长自建商品字段（source=new 时必填） */
+  newName?: string
+  newCategory?: string
+  newUnit?: string
+  newOriginPrice?: number
+  newDescription?: string
+  newCoverImg?: string
   /** 团长上传的活动封面，为空用商品封面 */
   coverImg?: string
   groupPrice: number

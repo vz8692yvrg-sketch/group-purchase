@@ -42,4 +42,16 @@ public interface SysUserMapper {
 
     @Insert("INSERT INTO sys_user_role(user_id, role_id) VALUES(#{userId}, #{roleId})")
     int insertUserRole(@Param("userId") Long userId, @Param("roleId") Long roleId);
+
+    /** 后台用户分页：按用户名 / 姓名 / 手机号模糊搜索（PageHelper 负责分页） */
+    @Select("<script>SELECT * FROM sys_user "
+            + "<where><if test='keyword != null and keyword != \"\"'>"
+            + "(username LIKE CONCAT('%', #{keyword}, '%') "
+            + "OR real_name LIKE CONCAT('%', #{keyword}, '%') "
+            + "OR phone LIKE CONCAT('%', #{keyword}, '%'))"
+            + "</if></where> ORDER BY id</script>")
+    List<SysUser> pageUsers(@Param("keyword") String keyword);
+
+    @Update("UPDATE sys_user SET status = #{status} WHERE id = #{id}")
+    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 }

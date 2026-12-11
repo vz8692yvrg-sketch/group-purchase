@@ -157,7 +157,7 @@ export default function Orders() {
     <div>
       <div className="gp-page-head">
         <h1 className="gp-page-title">我的订单</h1>
-        <p className="gp-page-sub">查看订单进度、完成支付，凭核销码到自提点提货</p>
+        <p className="gp-page-sub">查看订单进度、完成支付，凑满成团人数后凭核销码到自提点提货</p>
       </div>
 
       <Card className="gp-table-card">

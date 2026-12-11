@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,7 +61,12 @@ class OrderApiTest {
                         + "WHERE o.activity_id = a.id AND u.username = ?) "
                         + "ORDER BY a.id LIMIT 5", Long.class, username);
         assertTrue(!ids.isEmpty(), "库里没有可参团的进行中活动，请先初始化演示数据");
-        return ids.get(0);
+        // 演示数据的截止时间是写死的，跑测试时可能早就过期；这里就地把它拉回「正在进行」，
+        // 事务结束后自动回滚，不会污染演示库
+        long id = ids.get(0);
+        jdbcTemplate.update("UPDATE group_activity SET start_time = DATE_SUB(NOW(), INTERVAL 1 HOUR), "
+                + "end_time = DATE_ADD(NOW(), INTERVAL 2 HOUR) WHERE id = ?", id);
+        return id;
     }
 
     private long onSaleActivityId() {
@@ -110,19 +114,18 @@ class OrderApiTest {
     }
 
     @Test
-    @DisplayName("团长也可以参团，不再按越权拦截")
-    void leaderCanOrder() throws Exception {
+    @DisplayName("团长不能参团购物（角色边界：仅居民可下单，403）")
+    void leaderCannotOrder() throws Exception {
         long activityId = onSaleActivityId("leader01");
-        resetCache(activityId);
         String tk = token("leader01");
         MvcResult r = mockMvc.perform(post("/api/orders")
                         .header("Authorization", "Bearer " + tk)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"activityId\":" + activityId + ",\"quantity\":1}"))
                 .andReturn();
-        assertNotEquals(403, r.getResponse().getStatus());
+        assertEquals(403, r.getResponse().getStatus());
         JsonNode node = objectMapper.readTree(r.getResponse().getContentAsString());
-        assertNotEquals(40301, node.get("code").asInt(), node.toString());
+        assertEquals(40301, node.get("code").asInt(), node.toString());
     }
 
     @Test

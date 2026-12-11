@@ -45,6 +45,7 @@ class OrderServiceImplTest {
     @Mock private StockService stockService;
     @Mock private RateLimitService rateLimitService;
     @Mock private ActivityCacheService activityCacheService;
+    @Mock private CouponService couponService;
 
     @InjectMocks private OrderServiceImpl orderService;
 
@@ -146,6 +147,8 @@ class OrderServiceImplTest {
         when(stockService.tryDeduct(1L, 1)).thenReturn(1L);
         when(stockService.markBuyer(1L, 4L)).thenReturn(true);
         when(activityMapper.deductStock(1L, 1)).thenReturn(1);
+        // 没有可用券：自动择优返回空，按原价成交
+        when(couponService.bestForAmount(anyLong(), any(BigDecimal.class))).thenReturn(null);
         when(orderMapper.insert(any(GroupOrder.class))).thenAnswer(inv -> {
             GroupOrder o = inv.getArgument(0);
             o.setId(999L);
@@ -157,5 +160,34 @@ class OrderServiceImplTest {
         verify(orderMapper).insert(any(GroupOrder.class));
         verify(stockLogMapper).insert(any());
         verify(activityCacheService).evict(1L);
+    }
+
+    @Test
+    @DisplayName("未指定券时自动用最优惠券并抵扣")
+    void autoPicksBestCoupon() {
+        when(rateLimitService.tryAcquire(4L)).thenReturn(true);
+        when(activityMapper.selectById(1L)).thenReturn(activity);
+        when(stockService.tryDeduct(1L, 1)).thenReturn(1L);
+        when(stockService.markBuyer(1L, 4L)).thenReturn(true);
+        when(activityMapper.deductStock(1L, 1)).thenReturn(1);
+        when(couponService.bestForAmount(anyLong(), any(BigDecimal.class))).thenReturn(88L);
+        when(couponService.calcDiscount(anyLong(), anyLong(), any(BigDecimal.class)))
+                .thenReturn(new BigDecimal("2.00"));
+        when(orderMapper.insert(any(GroupOrder.class))).thenAnswer(inv -> {
+            GroupOrder o = inv.getArgument(0);
+            o.setId(999L);
+            return 1;
+        });
+
+        orderService.create(request);
+
+        org.mockito.ArgumentCaptor<GroupOrder> captor =
+                org.mockito.ArgumentCaptor.forClass(GroupOrder.class);
+        verify(orderMapper).insert(captor.capture());
+        GroupOrder saved = captor.getValue();
+        assertEquals(88L, saved.getUserCouponId());
+        assertEquals(new BigDecimal("7.90"), saved.getAmount());
+        assertEquals(new BigDecimal("2.00"), saved.getDiscountAmount());
+        verify(couponService).markUsed(4L, 88L, 999L);
     }
 }

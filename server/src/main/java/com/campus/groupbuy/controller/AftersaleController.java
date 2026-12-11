@@ -27,16 +27,16 @@ public class AftersaleController {
 
     private final AftersaleService aftersaleService;
 
-    @Operation(summary = "申请售后")
+    @Operation(summary = "申请售后（仅居民本人订单）")
     @PostMapping("/refunds")
-    @PreAuthorize("hasAnyRole('RESIDENT','LEADER')")
+    @PreAuthorize("hasRole('RESIDENT')")
     public Result<Long> apply(@RequestBody RefundApplyRequest request) {
         return Result.ok(aftersaleService.apply(request));
     }
 
-    @Operation(summary = "我的售后记录")
+    @Operation(summary = "我的售后记录（仅居民）")
     @GetMapping("/refunds/mine")
-    @PreAuthorize("hasAnyRole('RESIDENT','LEADER')")
+    @PreAuthorize("hasRole('RESIDENT')")
     public Result<PageResult<RefundApplyVO>> mine(PageQuery page) {
         return Result.ok(aftersaleService.pageMine(page.getPageNum(), page.getPageSize()));
     }

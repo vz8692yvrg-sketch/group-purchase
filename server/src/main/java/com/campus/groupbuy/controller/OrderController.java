@@ -26,26 +26,29 @@ public class OrderController {
 
     private final OrderService orderService;
 
-    @Operation(summary = "参团下单（限流 + 预扣 + CAS + 一人一单）")
-    @PreAuthorize("hasAnyRole('RESIDENT','LEADER')")
+    @Operation(summary = "参团下单（限流 + 预扣 + CAS + 一人一单；仅居民可购物）")
+    @PreAuthorize("hasRole('RESIDENT')")
     @PostMapping
     public Result<Long> create(@Valid @RequestBody CreateOrderRequest request) {
         return Result.ok(orderService.create(request));
     }
 
-    @Operation(summary = "我的订单分页")
+    @Operation(summary = "我的订单分页（仅居民）")
+    @PreAuthorize("hasRole('RESIDENT')")
     @GetMapping
     public Result<PageResult<OrderVO>> page(OrderQuery query) {
         return Result.ok(orderService.pageMine(query));
     }
 
-    @Operation(summary = "订单详情")
+    @Operation(summary = "订单详情（仅本人）")
+    @PreAuthorize("hasRole('RESIDENT')")
     @GetMapping("/{id}")
     public Result<OrderVO> detail(@PathVariable Long id) {
         return Result.ok(orderService.detail(id));
     }
 
-    @Operation(summary = "取消未支付订单")
+    @Operation(summary = "取消未支付订单（仅本人）")
+    @PreAuthorize("hasRole('RESIDENT')")
     @PostMapping("/{id}/cancel")
     public Result<Void> cancel(@PathVariable Long id) {
         orderService.cancel(id);

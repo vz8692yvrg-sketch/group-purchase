@@ -15,8 +15,8 @@ interface StatusMeta {
 const STATUS: Record<number, StatusMeta> = {
   0: { text: '待开始', color: 'gold' },
   1: { text: '进行中', color: 'green' },
-  2: { text: '已成团', color: 'blue' },
-  3: { text: '已失败', color: 'red' }
+  2: { text: '已结束', color: 'blue' },
+  3: { text: '已终止', color: 'red' }
 }
 
 const toneOf = (id: number) => 'tone-' + (id % 5)
@@ -57,7 +57,7 @@ export default function Activities() {
         <span className="gp-hero-eyebrow"><FireFilled /> 今日鲜 · 正在开团</span>
         <h1 className="gp-hero-title">今天拼一单，新鲜不贵</h1>
         <p className="gp-hero-subtitle">
-          团长每日精选好物，限时开团、限量供应，满员即成团，到点下楼自提。
+          团长每日精选好物，限时开团、限量供应，倒计时内随时参团；凑满成团人数才算拼成，成团后凭核销码到自提点取货。
         </p>
         <div className="gp-hero-actions">
           <Input.Search
@@ -169,9 +169,17 @@ export default function Activities() {
                       <Progress percent={percent} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
                       <div className="gp-card-foot">
                         <span className="gp-activity-meta">
-                          <TeamOutlined /> {r.targetCount} 人成团 · 剩 {Math.max(0, r.stock - r.sold)} 件
+                          <TeamOutlined /> 目标 {r.targetCount} 人 · 剩 {Math.max(0, r.stock - r.sold)} 件
                         </span>
-                        <Button type="primary" size="small">去参团</Button>
+                        <Button
+                          type="primary"
+                          size="small"
+                          disabled={r.status !== 1 || r.sold >= r.stock}
+                        >
+                          {r.status === 1
+                            ? r.sold >= r.stock ? '已抢完' : '去参团'
+                            : r.status === 0 ? '未开始' : STATUS[r.status]?.text ?? '已结束'}
+                        </Button>
                       </div>
                     </div>
                   </Card>

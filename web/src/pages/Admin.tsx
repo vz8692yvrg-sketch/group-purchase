@@ -577,7 +577,7 @@ function ProductManage() {
               <p className="gp-detail-text">{detail.description || '暂无描述'}</p>
             </div>
             <p className="gp-section-desc" style={{ marginTop: 16 }}>
-              原价由管理员定义，团长开团时的团购价必须低于该原价。
+              原价是给居民看的划线价，团长开团时的团购价必须低于该原价；团长自己上架的商品也会出现在这里。
             </p>
           </>
         )}

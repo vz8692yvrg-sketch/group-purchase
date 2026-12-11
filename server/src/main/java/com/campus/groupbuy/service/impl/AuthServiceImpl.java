@@ -94,6 +94,10 @@ public class AuthServiceImpl implements AuthService {
         List<String> roles = sysUserMapper.selectRoleCodes(userId);
         // 用户名与头像可能已被修改，刷新时以库里的最新资料为准
         SysUser current = sysUserMapper.selectById(userId);
+        // 被封禁的账号不能靠刷新令牌续命
+        if (current != null && (current.getStatus() == null || current.getStatus() != 1)) {
+            throw new BizException(ResultCode.FORBIDDEN, "账号已被禁用");
+        }
         String username = current != null
                 ? current.getUsername() : claims.get("username", String.class);
         return LoginVO.builder()

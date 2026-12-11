@@ -80,7 +80,7 @@ public class OrderServiceImpl implements OrderService {
             deduct = stockService.tryDeduct(activity.getId(), quantity);
         }
         if (deduct == 0) {
-            throw new BizException(ResultCode.DUPLICATE, "库存不足");
+            throw new BizException(ResultCode.DUPLICATE, "本场已经抢完");
         }
 
         // 5. 一人一单：Redis Set 先挡一层，数据库唯一索引兜底
@@ -94,14 +94,24 @@ public class OrderServiceImpl implements OrderService {
             int beforeSold = activity.getSold();
             int rows = activityMapper.deductStock(activity.getId(), quantity);
             if (rows == 0) {
-                throw new BizException(ResultCode.DUPLICATE, "库存不足");
+                throw new BizException(ResultCode.DUPLICATE, "本场已经抢完");
             }
 
             // 7. 结算金额：团购价 × 数量，再抵扣优惠券
             BigDecimal origin = activity.getGroupPrice().multiply(BigDecimal.valueOf(quantity));
+            // 券自动择优：前端默认替用户选中「抵扣最多」的一张，这里再兜一层，
+            // 未传券 id 时也按最省自动抵扣，避免领了券忘用、白丢优惠
+            Long couponId = request.getUserCouponId();
+            if (couponId == null) {
+                couponId = couponService.bestForAmount(userId, origin);
+            }
+            // 兜底：脏数据或空值一律当「没有券」，别让坏值打断下单
+            if (couponId != null && couponId <= 0) {
+                couponId = null;
+            }
             BigDecimal discount = BigDecimal.ZERO;
-            if (request.getUserCouponId() != null) {
-                discount = couponService.calcDiscount(userId, request.getUserCouponId(), origin);
+            if (couponId != null) {
+                discount = couponService.calcDiscount(userId, couponId, origin);
             }
             // 实付最低 0.01 元：0 元单会让支付签名和流水失去意义
             BigDecimal payable = origin.subtract(discount).max(new BigDecimal("0.01"));
@@ -113,15 +123,15 @@ public class OrderServiceImpl implements OrderService {
             order.setQuantity(quantity);
             order.setAmount(payable);
             order.setDiscountAmount(discount);
-            order.setUserCouponId(request.getUserCouponId());
+            order.setUserCouponId(couponId);
             order.setActiveFlag(userId);
             order.setStatus(0);
             order.setVerifyCode(generateVerifyCode());
             orderMapper.insert(order);
 
             // 券的占用必须在订单落库之后，失败由同一事务回滚
-            if (request.getUserCouponId() != null) {
-                couponService.markUsed(userId, request.getUserCouponId(), order.getId());
+            if (couponId != null) {
+                couponService.markUsed(userId, couponId, order.getId());
             }
 
             StockLog stockLog = new StockLog();
@@ -224,16 +234,30 @@ public class OrderServiceImpl implements OrderService {
         return PageResult.of(info.getTotal(), info.getPages(), info.getList());
     }
 
+    /**
+     * 参团校验：限时 + 限量。
+     * 活动一旦进入时间窗就全程可下单，直到库存清零或倒计时结束；
+     * 「成团人数」只是目标值，不构成下单门槛。
+     */
     private void assertOnSale(GroupActivity activity) {
         LocalDateTime now = LocalDateTime.now();
-        if (activity.getStatus() == 0 && now.isBefore(activity.getStartTime())) {
-            throw new BizException(ResultCode.ILLEGAL_STATE, "活动尚未开始");
+        if (activity.getStatus() != null && activity.getStatus() >= 2) {
+            throw new BizException(ResultCode.ILLEGAL_STATE,
+                    activity.getStatus() == 2 ? "活动已结束" : "活动已终止");
         }
-        if (activity.getStatus() != 1) {
-            throw new BizException(ResultCode.ILLEGAL_STATE, "活动当前不可参团");
+        if (now.isBefore(activity.getStartTime())) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "活动尚未开始");
         }
         if (now.isAfter(activity.getEndTime())) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "活动已结束");
+        }
+        // 到点但定时扫描还没翻状态：就地自愈为进行中，不能让 30 秒的扫描间隔挡住居民下单
+        if (activity.getStatus() != null && activity.getStatus() == 0) {
+            activityMapper.casStatus(activity.getId(), 0, 1);
+            activity.setStatus(1);
+        }
+        if (activity.getStock() - activity.getSold() <= 0) {
+            throw new BizException(ResultCode.DUPLICATE, "本场已经抢完");
         }
     }
 

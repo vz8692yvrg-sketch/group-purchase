@@ -24,7 +24,7 @@ class StateMachineTest {
     }
 
     @Test
-    @DisplayName("订单 待支付 -> 待成团 合法")
+    @DisplayName("订单 待支付 -> 已支付 合法")
     void orderPayOk() {
         assertDoesNotThrow(() -> StateMachine.assertOrder(0, 1));
     }

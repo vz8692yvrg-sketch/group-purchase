@@ -16,6 +16,12 @@ public interface ProductService {
     /** 分类及在售数量 */
     List<CategoryVO> categories();
 
+    /** 商品详情（团长查看商品信息用） */
+    Product detail(Long id);
+
+    /** 团长开团时自建商品：直接上架，立即可用来开团 */
+    Long createByLeader(ProductForm form);
+
     /** 后台分页（含下架） */
     PageResult<Product> adminPage(ProductQuery query);
 

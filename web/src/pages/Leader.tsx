@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Button, Form, Input, InputNumber, Select, DatePicker, Tag, message, Modal, Tabs, Progress, Row, Col, Drawer, Space, Statistic, Popconfirm, Descriptions } from 'antd'
+import { Card, Table, Button, Form, Input, InputNumber, Select, DatePicker, Tag, message, Modal, Tabs, Progress, Row, Col, Drawer, Space, Statistic, Popconfirm, Descriptions, Radio, Spin } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { CopyOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -19,10 +19,14 @@ interface ActQuery {
   status?: number
 }
 
-/** 表格里的「商品」单元格：封面缩略图 + 名称 */
-export function ProductCell({ row }: { row: ActivityVO }) {
+/** 表格里的「商品」单元格：封面缩略图 + 名称；传了 onClick 就能像居民那样点开商品详情 */
+export function ProductCell({ row, onClick }: { row: ActivityVO; onClick?: () => void }) {
   return (
-    <div className="gp-cell-product">
+    <div
+      className={onClick ? 'gp-cell-product gp-cell-clickable' : 'gp-cell-product'}
+      onClick={onClick}
+      title={onClick ? '查看商品详情' : undefined}
+    >
       <CoverImage
         src={coverUrlOf(row)}
         alt={row.productName}
@@ -54,6 +58,25 @@ export default function Leader() {
   const [sortingOf, setSortingOf] = useState<ActivityVO | null>(null)
   const [sorting, setSorting] = useState<SortingVO | null>(null)
   const [sortingLoading, setSortingLoading] = useState(false)
+
+  // 商品详情：团长点「我的团购」里的商品图/名称就能看，和居民点商品图一个意思
+  const [prodOpen, setProdOpen] = useState(false)
+  const [prodDetail, setProdDetail] = useState<ProductVO | null>(null)
+  const [prodLoading, setProdLoading] = useState(false)
+
+  const openProduct = async (productId: number) => {
+    setProdOpen(true)
+    setProdDetail(null)
+    setProdLoading(true)
+    try {
+      setProdDetail(await get<ProductVO>(`/products/${productId}`))
+    } catch {
+      message.error('商品信息加载失败')
+      setProdOpen(false)
+    } finally {
+      setProdLoading(false)
+    }
+  }
 
   // 我的佣金：付款计提、核销结算、退款作废
   const [comm, setComm] = useState<CommissionSummaryVO | null>(null)
@@ -111,9 +134,25 @@ export default function Leader() {
     // 限时开团：结束时间由「开团时间 + 限时时长」算出，不允许挂长期活动
     const start = values.startAt
     const end = start.add(values.hours, 'hour')
+    let productId = values.productId
+    let coverImg = values.coverImg || null
+    // 团长自己上架的商品：先建商品，再拿返回的 id 开团
+    if (values.source === 'new') {
+      productId = await post<number>('/leader/products', {
+        name: values.newName?.trim(),
+        category: values.newCategory?.trim(),
+        unit: values.newUnit || '份',
+        originPrice: values.newOriginPrice,
+        description: values.newDescription || null,
+        coverImg: values.newCoverImg || null,
+        status: 1
+      })
+      if (!coverImg) coverImg = values.newCoverImg || null
+      get<ProductVO[]>('/products').then(setProducts)
+    }
     await post<number>('/activities', {
-      productId: values.productId,
-      coverImg: values.coverImg || null,
+      productId,
+      coverImg,
       groupPrice: values.groupPrice,
       targetCount: values.targetCount,
       limitPerUser: values.limitPerUser,
@@ -217,7 +256,10 @@ export default function Leader() {
   ]
 
   const actColumns: ColumnsType<ActivityVO> = [
-    { title: '商品', width: 230, render: (_: unknown, r: ActivityVO) => <ProductCell row={r} /> },
+    {
+      title: '商品', width: 230,
+      render: (_: unknown, r: ActivityVO) => <ProductCell row={r} onClick={() => openProduct(r.productId)} />
+    },
     {
       title: '团购价', width: 100,
       render: (_: unknown, r: ActivityVO) => <span className="gp-amount">¥{r.groupPrice}</span>
@@ -440,17 +482,75 @@ export default function Leader() {
                     startAt: dayjs()
                   }}
                 >
-                  <Form.Item name="productId" label="商品" rules={[{ required: true, message: '请选择商品' }]}>
-                    <Select<number>
-                      size="large"
-                      showSearch
-                      placeholder="选择要开团的商品"
-                      optionFilterProp="label"
-                      options={products.map((p) => ({
-                        value: p.id,
-                        label: p.name + '（原价 ¥' + p.originPrice + '）'
-                      }))}
-                    />
+                  <Form.Item name="source" label="商品来源" initialValue="platform" extra="平台没有合适的商品时，可以在这里自己上架一个，建完直接开团">
+                    <Radio.Group size="large" optionType="button" buttonStyle="solid">
+                      <Radio.Button value="platform">选平台商品</Radio.Button>
+                      <Radio.Button value="new">自己上架新商品</Radio.Button>
+                    </Radio.Group>
+                  </Form.Item>
+                  <Form.Item noStyle shouldUpdate={(prev, cur) => prev.source !== cur.source}>
+                    {({ getFieldValue }) =>
+                      getFieldValue('source') === 'new' ? (
+                        <>
+                          <Form.Item
+                            name="newName"
+                            label="商品名称"
+                            rules={[{ required: true, message: '请输入商品名称' }]}
+                          >
+                            <Input size="large" maxLength={64} placeholder="例如：本地现摘小青菜" />
+                          </Form.Item>
+                          <Row gutter={12}>
+                            <Col span={12}>
+                              <Form.Item
+                                name="newCategory"
+                                label="分类"
+                                rules={[{ required: true, message: '请输入分类' }]}
+                              >
+                                <Input size="large" maxLength={32} placeholder="蔬菜 / 水果 / 肉禽" />
+                              </Form.Item>
+                            </Col>
+                            <Col span={12}>
+                              <Form.Item name="newUnit" label="计价单位" initialValue="份">
+                                <Input size="large" maxLength={8} placeholder="斤 / 份 / 袋" />
+                              </Form.Item>
+                            </Col>
+                          </Row>
+                          <Form.Item
+                            name="newOriginPrice"
+                            label="商品原价（市场价）"
+                            rules={[{ required: true, message: '请输入原价' }]}
+                            extra="团购价要低于这个原价，居民下单时能看到原价划线和省了多少"
+                          >
+                            <InputNumber size="large" min={0.01} precision={2} style={{ width: '100%' }} addonBefore="¥" />
+                          </Form.Item>
+                          <Form.Item name="newCoverImg" label="商品封面" extra="选填。不上传就显示灰色占位图，也可以只传下面的活动封面">
+                            <ImageUpload size={104} placeholder="上传封面" />
+                          </Form.Item>
+                          <Form.Item name="newDescription" label="商品描述">
+                            <Input.TextArea rows={3} maxLength={255} showCount placeholder="产地、规格、保存方式等，选填" />
+                          </Form.Item>
+                          <div className="gp-buy-bar" style={{ marginTop: 0, marginBottom: 16 }}>
+                            <b>自己上架说明</b>
+                            <span className="gp-section-desc">
+                              新商品提交后直接上架，马上用于这一场团购，以后开团也能在商品列表里选到；管理员在后台同样能看到并维护它。
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <Form.Item name="productId" label="商品" rules={[{ required: true, message: '请选择商品' }]}>
+                          <Select<number>
+                            size="large"
+                            showSearch
+                            placeholder="选择要开团的商品"
+                            optionFilterProp="label"
+                            options={products.map((p) => ({
+                              value: p.id,
+                              label: p.name + '（原价 ¥' + p.originPrice + '）'
+                            }))}
+                          />
+                        </Form.Item>
+                      )
+                    }
                   </Form.Item>
                   <Form.Item
                     name="coverImg"
@@ -462,16 +562,19 @@ export default function Leader() {
                   <Form.Item
                     name="groupPrice"
                     label="团购价"
-                    dependencies={['productId']}
-                    extra="价格边界：原价由管理员定义，团购价必须低于所选商品的原价"
+                    dependencies={['productId', 'source', 'newOriginPrice']}
+                    extra="团购价必须低于所选商品（或自己上架商品）的原价"
                     rules={[
                       { required: true, message: '请输入团购价' },
                       ({ getFieldValue }) => ({
                         validator(_, value) {
-                          const p = products.find((x) => x.id === getFieldValue('productId'))
-                          if (value == null || !p) return Promise.resolve()
-                          if (Number(value) >= Number(p.originPrice)) {
-                            return Promise.reject(new Error(`团购价必须低于原价 ¥${p.originPrice}`))
+                          if (value == null) return Promise.resolve()
+                          const origin = getFieldValue('source') === 'new'
+                            ? Number(getFieldValue('newOriginPrice') ?? 0)
+                            : Number(products.find((x) => x.id === getFieldValue('productId'))?.originPrice ?? 0)
+                          if (!origin) return Promise.resolve()
+                          if (Number(value) >= origin) {
+                            return Promise.reject(new Error(`团购价必须低于原价 ¥${origin}`))
                           }
                           return Promise.resolve()
                         }
@@ -512,7 +615,7 @@ export default function Leader() {
                   <div className="gp-buy-bar" style={{ marginTop: 4 }}>
                     <b>限时开团说明</b>
                     <span className="gp-section-desc">
-                      开团时间已到就立即进入「进行中」，居民全程可参团，抢完库存或倒计时结束即收团；提前终止才会逐笔退款。
+                      开团时间一到就进入「进行中」，居民全程可参团；付款后先记「拼团中」，凑满成团目标才转「待提货」，到点没成团系统原路退款。
                     </span>
                   </div>
                   <Button type="primary" size="large" htmlType="submit" style={{ marginTop: 16 }}>
@@ -594,7 +697,7 @@ export default function Leader() {
                     <b>佣金规则</b>
                     <span className="gp-section-desc">
                       按自提点设定的比例（默认 5%，即 pickup_point.commission_rate）对订单实付金额计提；
-                      居民付款成功即生成「待结算」，核销提货后转「已结算」，售后退款则整单作废。
+                      凑满成团目标后生成「待结算」，核销提货后转「已结算」；到点没成团自动退款，不计佣。
                     </span>
                   </div>
                 </>
@@ -643,6 +746,49 @@ export default function Leader() {
           ]}
         />
       </Card>
+
+      <Drawer open={prodOpen} onClose={() => setProdOpen(false)} width={460} title="商品详情">
+        {prodLoading || !prodDetail ? (
+          <div style={{ padding: '60px 0', textAlign: 'center' }}>
+            <Spin />
+          </div>
+        ) : (
+          <>
+            <div className="gp-detail-cover">
+              <CoverImage
+                src={prodDetail.coverImg || ''}
+                alt={prodDetail.name}
+                className="gp-admin-cover-img"
+                fallback={<span className="gp-admin-cover-img gp-thumb-fallback">{prodDetail.name.slice(0, 1)}</span>}
+              />
+            </div>
+            <h3 className="gp-detail-name">{prodDetail.name}</h3>
+            <div className="gp-detail-tags">
+              <Tag bordered={false}>{prodDetail.category || '未分类'}</Tag>
+              {prodDetail.status === 1
+                ? <Tag bordered={false} color="green">上架中</Tag>
+                : <Tag bordered={false} color="default">已下架</Tag>}
+            </div>
+            <Descriptions
+              column={1}
+              size="small"
+              style={{ marginTop: 14 }}
+              items={[
+                { key: 'price', label: '原价', children: <span className="gp-amount">¥{prodDetail.originPrice}</span> },
+                { key: 'unit', label: '计价单位', children: prodDetail.unit || '份' },
+                { key: 'id', label: '商品编号', children: `SP${String(prodDetail.id).padStart(4, '0')}` }
+              ]}
+            />
+            <div className="gp-detail-block">
+              <div className="gp-detail-block-title">商品描述</div>
+              <p className="gp-detail-text">{prodDetail.description || '暂无描述'}</p>
+            </div>
+            <p className="gp-section-desc" style={{ marginTop: 16 }}>
+              原价是给居民看的划线价，你开团时填的团购价必须低于它。
+            </p>
+          </>
+        )}
+      </Drawer>
 
       <Modal
         open={!!verifying}

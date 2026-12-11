@@ -55,7 +55,7 @@ public class AftersaleServiceImpl implements AftersaleService {
         if (order == null || !order.getUserId().equals(userId)) {
             throw new BizException(ResultCode.FORBIDDEN, "无权对该订单申请售后");
         }
-        // 只有已支付且还没提货的订单能申请：待成团(1)、待提货(2)
+        // 只有已支付且还没提货的订单能申请：已支付(1)、待提货(2)
         if (order.getStatus() != 1 && order.getStatus() != 2) {
             throw new BizException(ResultCode.ILLEGAL_STATE,
                     "当前订单状态不支持申请售后（已核销、已取消、已退款的订单不能申请）");

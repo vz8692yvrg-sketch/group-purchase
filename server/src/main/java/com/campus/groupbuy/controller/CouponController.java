@@ -33,31 +33,31 @@ public class CouponController {
 
     private final CouponService couponService;
 
-    @Operation(summary = "可领取的优惠券列表")
+    @Operation(summary = "可领取的优惠券列表（仅居民）")
     @GetMapping("/coupons")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('RESIDENT')")
     public Result<List<CouponVO>> available() {
         return Result.ok(couponService.listAvailable());
     }
 
-    @Operation(summary = "领取优惠券")
+    @Operation(summary = "领取优惠券（仅居民）")
     @PostMapping("/coupons/{id}/receive")
-    @PreAuthorize("hasAnyRole('RESIDENT','LEADER')")
+    @PreAuthorize("hasRole('RESIDENT')")
     public Result<Void> receive(@PathVariable Long id) {
         couponService.receive(id);
         return Result.ok();
     }
 
-    @Operation(summary = "我的优惠券")
+    @Operation(summary = "我的优惠券（仅居民）")
     @GetMapping("/my-coupons")
-    @PreAuthorize("hasAnyRole('RESIDENT','LEADER')")
+    @PreAuthorize("hasRole('RESIDENT')")
     public Result<List<UserCouponVO>> mine(@RequestParam(required = false) Integer status) {
         return Result.ok(couponService.myCoupons(status));
     }
 
-    @Operation(summary = "下单可用券（按订单金额筛选）")
+    @Operation(summary = "下单可用券（按订单金额筛选，仅居民）")
     @GetMapping("/my-coupons/usable")
-    @PreAuthorize("hasAnyRole('RESIDENT','LEADER')")
+    @PreAuthorize("hasRole('RESIDENT')")
     public Result<List<UserCouponVO>> usable(@RequestParam BigDecimal amount) {
         return Result.ok(couponService.usable(amount));
     }

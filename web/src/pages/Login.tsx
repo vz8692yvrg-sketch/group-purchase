@@ -56,8 +56,8 @@ export default function Login() {
             团长开团、居民拼单、到点自提。今天下单，明天就能尝到来自产地的新鲜。
           </p>
           <div className="gp-login-points">
-            <span className="gp-login-point"><ThunderboltFilled /> 今日开团 · 满员即成团</span>
-            <span className="gp-login-point"><SafetyCertificateFilled /> 一人一单 · 库存公平</span>
+            <span className="gp-login-point"><ThunderboltFilled /> 限时开团 · 抢完即止</span>
+            <span className="gp-login-point"><SafetyCertificateFilled /> 品质保障 · 售后无忧</span>
             <span className="gp-login-point"><GiftFilled /> 团长核销 · 到点自提</span>
           </div>
         </div>

@@ -51,8 +51,8 @@ public class ActivityController {
         return Result.ok(activityService.create(request));
     }
 
-    @Operation(summary = "活动状态变更（走状态机）")
-    @PreAuthorize("hasRole('LEADER')")
+    @Operation(summary = "活动状态变更（团长限本自提点，管理员可监管全平台；走状态机）")
+    @PreAuthorize("hasAnyRole('LEADER','ADMIN')")
     @PatchMapping("/{id}/status")
     public Result<Void> changeStatus(@PathVariable Long id,
                                      @RequestParam @Min(0) @Max(3) Integer status) {

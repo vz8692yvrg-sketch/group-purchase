@@ -75,6 +75,13 @@ public class CouponServiceImpl implements CouponService {
     }
 
     @Override
+    public Long bestForAmount(Long userId, BigDecimal amount) {
+        // 索引上已按面额降序（同额按到期时间升序），取第一条即最省的一张
+        List<UserCouponVO> list = userCouponMapper.listUsable(userId, amount);
+        return list.isEmpty() ? null : list.get(0).getId();
+    }
+
+    @Override
     public BigDecimal calcDiscount(Long userId, Long userCouponId, BigDecimal amount) {
         UserCoupon uc = userCouponMapper.selectById(userCouponId);
         if (uc == null || !uc.getUserId().equals(userId)) {

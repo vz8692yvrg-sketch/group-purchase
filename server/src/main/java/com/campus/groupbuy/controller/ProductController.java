@@ -46,6 +46,19 @@ public class ProductController {
         return Result.ok(productService.categories());
     }
 
+    @Operation(summary = "商品详情（团长点商品图查看用）")
+    @GetMapping("/products/{id}")
+    public Result<Product> detail(@PathVariable Long id) {
+        return Result.ok(productService.detail(id));
+    }
+
+    @Operation(summary = "团长开团时自己上架商品")
+    @PreAuthorize("hasRole('LEADER')")
+    @PostMapping("/leader/products")
+    public Result<Long> leaderCreate(@Valid @RequestBody ProductForm form) {
+        return Result.ok(productService.createByLeader(form));
+    }
+
     @Operation(summary = "后台商品分页（含下架商品）")
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/admin/products")

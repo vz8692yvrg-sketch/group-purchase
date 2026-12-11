@@ -15,6 +15,7 @@ import com.campus.groupbuy.mapper.ProductMapper;
 import com.campus.groupbuy.security.CurrentUser;
 import com.campus.groupbuy.service.ActivityCacheService;
 import com.campus.groupbuy.service.ActivityService;
+import com.campus.groupbuy.service.SettleService;
 import com.campus.groupbuy.vo.ActivityVO;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
@@ -70,9 +72,18 @@ public class ActivityServiceImpl implements ActivityService {
         if (point == null) {
             throw new BizException(ResultCode.FORBIDDEN, "当前账号未绑定自提点，无法开团");
         }
+        if (point.getStatus() == null || point.getStatus() != 1) {
+            throw new BizException(ResultCode.FORBIDDEN, "自提点已被管理员停用，无法开团");
+        }
         Product product = productMapper.selectById(request.getProductId());
         if (product == null) {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在");
+        }
+        // 价格边界：原价由管理员定义，团长只能在原价之下让利，不能高于或等于原价
+        if (product.getOriginPrice() != null
+                && request.getGroupPrice().compareTo(product.getOriginPrice()) >= 0) {
+            throw new BizException(ResultCode.PARAM_ERROR,
+                    "团购价必须低于商品原价（原价 ¥" + product.getOriginPrice() + "）");
         }
         if (!request.getEndTime().isAfter(request.getStartTime())) {
             throw new BizException(ResultCode.PARAM_ERROR, "结束时间必须晚于开始时间");
@@ -92,10 +103,12 @@ public class ActivityServiceImpl implements ActivityService {
         activity.setStartTime(request.getStartTime());
         activity.setEndTime(request.getEndTime());
         activity.setStock(request.getStock());
-        activity.setStatus(0);
+        // 限时拼团：开团时间已到就直接进「进行中」，居民马上能下单，不等 30 秒扫描
+        boolean startNow = !request.getStartTime().isAfter(LocalDateTime.now());
+        activity.setStatus(startNow ? 1 : 0);
         activityMapper.insert(activity);
-        log.info("团长开团 activityId={} pointId={} leaderId={}",
-                activity.getId(), point.getId(), leaderId);
+        log.info("团长开团 activityId={} pointId={} leaderId={} 立即参团={}",
+                activity.getId(), point.getId(), leaderId, startNow);
         return activity.getId();
     }
 
@@ -106,13 +119,30 @@ public class ActivityServiceImpl implements ActivityService {
         if (activity == null) {
             throw new BizException(ResultCode.NOT_FOUND, "活动不存在");
         }
-        Long leaderId = CurrentUser.id();
-        PickupPoint point = pickupPointMapper.selectByLeader(leaderId);
-        boolean isLeader = point != null && point.getId().equals(activity.getPickupPointId());
-        if (!isLeader) {
-            throw new BizException(ResultCode.FORBIDDEN, "只能操作自己自提点的活动");
+        // 权限边界：管理员可监管全平台任意活动；团长只能操作自己自提点的活动
+        if (!CurrentUser.hasRole("ADMIN")) {
+            Long leaderId = CurrentUser.id();
+            PickupPoint point = pickupPointMapper.selectByLeader(leaderId);
+            boolean isOwnerLeader = point != null && point.getId().equals(activity.getPickupPointId());
+            if (!isOwnerLeader) {
+                throw new BizException(ResultCode.FORBIDDEN, "只能操作自己自提点的活动");
+            }
+        }
+        // 已结束必须由倒计时到点自动收团，不允许手动置为已结束
+        if (status == 2) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "活动结束由倒计时到点自动判定，不支持手动设置");
         }
         StateMachine.assertActivity(activity.getStatus(), status);
+        // 进行中 → 提前终止：已支付订单必须逐单退款、未支付订单关闭，复用结算逻辑
+        if (activity.getStatus() == 1 && status == 3) {
+            boolean settled = settleServiceProvider.getObject()
+                    .failAndRefund(id, "活动被提前终止，系统自动退款");
+            if (!settled) {
+                throw new BizException(ResultCode.ILLEGAL_STATE, "状态已变更，请刷新重试");
+            }
+            log.info("活动提前终止 activityId={} operator={}", id, CurrentUser.id());
+            return;
+        }
         int rows = activityMapper.casStatus(id, activity.getStatus(), status);
         if (rows == 0) {
             throw new BizException(ResultCode.ILLEGAL_STATE, "状态已变更，请刷新重试");
