@@ -770,6 +770,7 @@ body {
 .gp-coupon-card {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 14px 16px;
   border: 1px dashed #ffd0c0;
@@ -791,9 +792,16 @@ body {
 
 .gp-coupon-amt span { font-size: 15px; font-weight: 700; }
 
-.gp-coupon-body { flex: 1 1 auto; min-width: 0; }
-.gp-coupon-name { font-weight: 700; color: #1f2a37; margin-bottom: 2px; }
-.gp-coupon-rule { font-size: 12px; color: #8b98a8; line-height: 1.6; }
+.gp-coupon-body { flex: 1 1 130px; min-width: 0; }
+.gp-coupon-name {
+  font-weight: 700;
+  color: #1f2a37;
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gp-coupon-rule { font-size: 12px; color: #8b98a8; line-height: 1.6; white-space: nowrap; }
 
 .gp-coupon-pick {
   display: flex;
@@ -807,10 +815,16 @@ body {
   border: 1px solid #ffe2d6;
 }
 
-/* 券卡片在窄列里不要被按钮顶破：金额收窄、按钮不参与压缩 */
+/* 券卡片在窄列里不要被按钮顶破：金额收窄、按钮换到第二行右对齐 */
 .gp-coupon-card { padding: 12px; gap: 10px; align-items: center; }
 .gp-coupon-amt { min-width: 62px; font-size: 26px; }
-.gp-coupon-card > .ant-btn { flex: 0 0 auto; height: 30px; padding: 0 12px; font-size: 13px; }
+.gp-coupon-card > .ant-btn {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  margin-left: auto;
+}
 .gp-coupon-body { overflow: hidden; }
 
 /* ---------- 公告条 ---------- */

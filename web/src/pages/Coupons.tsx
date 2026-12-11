@@ -92,7 +92,7 @@ export default function Coupons() {
         ) : (
           <Row gutter={[16, 16]}>
             {available.map((c) => (
-              <Col xs={24} md={8} key={c.id}>
+              <Col xs={24} md={12} xl={8} key={c.id}>
                 <div className="gp-coupon-card">
                   <div className="gp-coupon-amt">
                     <span>¥</span>{c.amount}
