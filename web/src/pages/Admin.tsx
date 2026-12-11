@@ -2,23 +2,23 @@ import { useEffect, useState } from 'react'
 import {
   Card, Row, Col, Table, Button, message, Tabs, Input, Select, Tag,
   Modal, Form, InputNumber, Switch, Popconfirm, Space, AutoComplete,
-  DatePicker, Radio
+  DatePicker, Radio, Drawer, Descriptions, Divider
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
   DownloadOutlined, TrophyOutlined, SearchOutlined,
   PlusOutlined, EditOutlined, DeleteOutlined, SoundOutlined, AppstoreOutlined,
-  GiftOutlined, CustomerServiceOutlined
+  GiftOutlined, CustomerServiceOutlined, EnvironmentOutlined, UserOutlined
 } from '@ant-design/icons'
-import { get, http, post, put, patch, del } from '../api'
-import { ACTIVITY_STATUS, ORDER_STATUS, fmtTime } from '../constants'
+import { get, http, post, put, patch, del, currentUser } from '../api'
+import { ACTIVITY_STATUS, ORDER_STATUS, fmtTime, statValueClass } from '../constants'
 import { ProductCell } from './Leader'
 import CoverImage from '../components/CoverImage'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import type {
-  ActivityQuery, ActivityVO, CategoryVO, CouponForm, CouponVO, LeaderRankVO, NoticeForm, NoticeVO,
-  OrderManageQuery, OrderVO, PageResult, ProductForm, ProductQuery, ProductVO, RefundApplyVO,
+  ActivityQuery, ActivityVO, AdminUserVO, CategoryVO, CouponForm, CouponVO, LeaderRankVO, NoticeForm, NoticeVO,
+  OrderManageQuery, OrderVO, PageResult, PickupPointVO, ProductForm, ProductQuery, ProductVO, RefundApplyVO,
   StatsOverviewVO
 } from '../types'
 
@@ -156,8 +156,36 @@ export default function Admin() {
       }
     },
     { title: '开始时间', width: 160, render: (_: unknown, r: ActivityVO) => fmtTime(r.startTime) },
-    { title: '结束时间', width: 160, render: (_: unknown, r: ActivityVO) => fmtTime(r.endTime) }
+    { title: '结束时间', width: 160, render: (_: unknown, r: ActivityVO) => fmtTime(r.endTime) },
+    {
+      title: '操作', width: 130, fixed: 'right',
+      render: (_: unknown, r: ActivityVO) => (
+        <Space size={4}>
+          {r.status === 0 && (
+            <Popconfirm title="取消这场待开始的团购？" onConfirm={() => endActivity(r)}>
+              <Button size="small" danger>取消活动</Button>
+            </Popconfirm>
+          )}
+          {r.status === 1 && (
+            <Popconfirm
+              title="提前结束这场团购？"
+              description="已支付订单将逐单自动退款，未支付订单关闭"
+              onConfirm={() => endActivity(r)}
+            >
+              <Button size="small" danger>提前结束</Button>
+            </Popconfirm>
+          )}
+        </Space>
+      )
+    }
   ]
+
+  // 活动监管权：管理员可操作全平台任意活动（团长只能操作自己点位的）
+  const endActivity = async (a: ActivityVO) => {
+    await patch<null>(`/activities/${a.id}/status`, { status: 3 })
+    message.success(a.status === 1 ? '活动已提前结束，已支付订单将自动退款' : '活动已取消')
+    setActQuery({ ...actQuery })
+  }
 
   // 订单管理：全平台订单，能看到下单居民和负责的团长
   const ordColumns: ColumnsType<OrderVO> = [
@@ -185,7 +213,7 @@ export default function Admin() {
           <Col xs={12} md={8} lg={8} xl={4} key={s.label}>
             <div className={`gp-stat-card ${s.tone}`}>
               <div className="gp-stat-label">{s.label}</div>
-              <div className="gp-stat-value">{s.value}</div>
+              <div className={statValueClass(s.value)}>{s.value}</div>
               <div className="gp-stat-extra">{s.extra}</div>
             </div>
           </Col>
@@ -232,7 +260,7 @@ export default function Admin() {
         loading={actLoading}
         columns={actColumns}
         dataSource={acts}
-        scroll={{ x: 1120 }}
+        scroll={{ x: 1250 }}
         pagination={{
           current: actQuery.pageNum, pageSize: actQuery.pageSize, total: actTotal,
           showTotal: (t: number) => `共 ${t} 条`,
@@ -300,6 +328,8 @@ export default function Admin() {
             { key: 'activities', label: '团购管理', children: activityTab },
             { key: 'orders', label: '订单管理', children: orderTab },
             { key: 'products', label: <span><AppstoreOutlined /> 商品管理</span>, children: <ProductManage /> },
+            { key: 'points', label: <span><EnvironmentOutlined /> 自提点管理</span>, children: <PickupPointManage /> },
+            { key: 'users', label: <span><UserOutlined /> 用户管理</span>, children: <UserManage /> },
             { key: 'notices', label: <span><SoundOutlined /> 公告管理</span>, children: <NoticeManage /> },
       { key: 'coupons', label: <span><GiftOutlined /> 优惠券</span>, children: <CouponManage /> },
       { key: 'refunds', label: <span><CustomerServiceOutlined /> 售后审核</span>, children: <RefundManage /> }
@@ -322,6 +352,8 @@ function ProductManage() {
   const [saving, setSaving] = useState(false)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<ProductVO | null>(null)
+  // 详情抽屉：点商品名 / 缩略图 / 「详情」链接都能打开
+  const [detail, setDetail] = useState<ProductVO | null>(null)
   const [categories, setCategories] = useState<CategoryVO[]>([])
   const [form] = Form.useForm<ProductForm>()
 
@@ -408,7 +440,7 @@ function ProductManage() {
     {
       title: '商品', width: 260,
       render: (_: unknown, r: ProductVO) => (
-        <div className="gp-prod-cell">
+        <div className="gp-prod-cell gp-prod-cell-link" onClick={() => setDetail(r)} title="点击查看商品详情">
           <CoverImage
             src={r.coverImg || `/img/${r.id}.jpg`}
             alt={r.name}
@@ -436,9 +468,10 @@ function ProductManage() {
       )
     },
     {
-      title: '操作', width: 220,
+      title: '操作', width: 250,
       render: (_: unknown, r: ProductVO) => (
         <Space size={4}>
+          <Button type="link" size="small" onClick={() => setDetail(r)}>详情</Button>
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>编辑</Button>
           <Button type="link" size="small" onClick={() => toggle(r)}>
             {r.status === 1 ? '下架' : '上架'}
@@ -488,13 +521,67 @@ function ProductManage() {
         loading={loading}
         columns={columns}
         dataSource={rows}
-        scroll={{ x: 900 }}
+        scroll={{ x: 930 }}
         pagination={{
           current: query.pageNum, pageSize: query.pageSize, total,
           showTotal: (t: number) => `共 ${t} 条`,
           onChange: (p, s) => setQuery({ ...query, pageNum: p, pageSize: s })
         }}
       />
+
+      <Drawer
+        title="商品详情"
+        width={420}
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        extra={
+          detail && (
+            <Button
+              type="primary"
+              size="small"
+              onClick={() => {
+                openEdit(detail)
+                setDetail(null)
+              }}
+            >
+              编辑该商品
+            </Button>
+          )
+        }
+      >
+        {detail && (
+          <>
+            <div className="gp-detail-cover">
+              <CoverImage
+                src={detail.coverImg || `/img/${detail.id}.jpg`}
+                alt={detail.name}
+                className="gp-admin-cover-img"
+                fallback={<span className="gp-admin-cover-img gp-thumb-fallback">{detail.name.slice(0, 1)}</span>}
+              />
+            </div>
+            <h3 className="gp-detail-name">{detail.name}</h3>
+            <div className="gp-detail-tags">
+              <Tag bordered={false}>{detail.category || '未分类'}</Tag>
+              {detail.status === 1
+                ? <Tag bordered={false} color="green">上架中</Tag>
+                : <Tag bordered={false} color="default">已下架</Tag>}
+            </div>
+            <Divider style={{ margin: '14px 0' }} />
+            <Descriptions column={1} size="small" items={[
+              { key: 'price', label: '原价', children: <span className="gp-amount">¥{detail.originPrice}</span> },
+              { key: 'unit', label: '计价单位', children: detail.unit || '份' },
+              { key: 'id', label: '商品编号', children: `SP${String(detail.id).padStart(4, '0')}` }
+            ]} />
+            <div className="gp-detail-block">
+              <div className="gp-detail-block-title">商品描述</div>
+              <p className="gp-detail-text">{detail.description || '暂无描述'}</p>
+            </div>
+            <p className="gp-section-desc" style={{ marginTop: 16 }}>
+              原价由管理员定义，团长开团时的团购价必须低于该原价。
+            </p>
+          </>
+        )}
+      </Drawer>
 
       <Modal
         title={editing ? '编辑商品' : '新增商品'}
@@ -1123,6 +1210,235 @@ function RefundManage() {
           </p>
         )}
       </Modal>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 自提点管理：管理员查看全部自提点、设置佣金比例、启用 / 停用
+// 团长只能维护自己点位的名称与地址（见团长工作台「我的自提点」）
+// ---------------------------------------------------------------------------
+function PickupPointManage() {
+  const [rows, setRows] = useState<PickupPointVO[]>([])
+  const [loading, setLoading] = useState(false)
+  const [rateOf, setRateOf] = useState<PickupPointVO | null>(null)
+  const [rate, setRate] = useState<number>(5)
+  const [saving, setSaving] = useState(false)
+
+  const load = () => {
+    setLoading(true)
+    get<PickupPointVO[]>('/admin/pickup-points')
+      .then(setRows)
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(load, [])
+
+  const openRate = (row: PickupPointVO) => {
+    setRateOf(row)
+    setRate(Number((Number(row.commissionRate) * 100).toFixed(2)))
+  }
+
+  const submitRate = async () => {
+    if (!rateOf) return
+    setSaving(true)
+    try {
+      await put<null>(`/admin/pickup-points/${rateOf.id}/commission-rate`, { rate: rate / 100 })
+      message.success('佣金比例已更新，新成团订单按新比例计提')
+      setRateOf(null)
+      load()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggle = async (row: PickupPointVO) => {
+    const next = row.status === 1 ? 0 : 1
+    await patch<null>(`/admin/pickup-points/${row.id}/status`, { status: next })
+    message.success(next === 1 ? '自提点已恢复营业' : '自提点已停用，该点不能再开新团')
+    load()
+  }
+
+  const columns: ColumnsType<PickupPointVO> = [
+    { title: 'ID', dataIndex: 'id', width: 60 },
+    { title: '自提点', dataIndex: 'name', width: 180 },
+    { title: '地址', dataIndex: 'address', width: 260 },
+    {
+      title: '负责团长', width: 150,
+      render: (_: unknown, r: PickupPointVO) => r.leaderName || r.leaderUsername || '-'
+    },
+    { title: '联系电话', dataIndex: 'leaderPhone', width: 130, render: (v?: string) => v || '-' },
+    {
+      title: '佣金比例', width: 100,
+      render: (_: unknown, r: PickupPointVO) => <b>{(Number(r.commissionRate) * 100).toFixed(1)}%</b>
+    },
+    {
+      title: '状态', width: 90,
+      render: (_: unknown, r: PickupPointVO) =>
+        r.status === 1
+          ? <Tag bordered={false} color="green">营业中</Tag>
+          : <Tag bordered={false} color="red">已停用</Tag>
+    },
+    {
+      title: '操作', width: 190, fixed: 'right',
+      render: (_: unknown, r: PickupPointVO) => (
+        <Space size={4}>
+          <Button size="small" onClick={() => openRate(r)}>佣金比例</Button>
+          <Popconfirm
+            title={r.status === 1 ? '停用该自提点？' : '恢复该自提点营业？'}
+            description={r.status === 1 ? '停用后该点不能再开新团，已有订单仍可核销' : undefined}
+            onConfirm={() => toggle(r)}
+          >
+            <Button size="small" danger={r.status === 1}>{r.status === 1 ? '停用' : '启用'}</Button>
+          </Popconfirm>
+        </Space>
+      )
+    }
+  ]
+
+  return (
+    <>
+      <div className="gp-table-toolbar">
+        <span className="gp-section-desc">共 {rows.length} 个自提点 · 团长与自提点一对一绑定</span>
+      </div>
+      <Table<PickupPointVO>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={rows}
+        scroll={{ x: 1160 }}
+        pagination={false}
+      />
+      <Modal
+        open={!!rateOf}
+        title={`设置佣金比例 · ${rateOf?.name ?? ''}`}
+        okText="保存"
+        onOk={submitRate}
+        okButtonProps={{ loading: saving }}
+        onCancel={() => setRateOf(null)}
+      >
+        <InputNumber
+          size="large"
+          min={0}
+          max={50}
+          precision={2}
+          style={{ width: '100%' }}
+          addonAfter="%"
+          value={rate}
+          onChange={(v) => setRate(v ?? 0)}
+        />
+        <p className="gp-section-desc" style={{ marginTop: 8 }}>
+          佣金 = 订单实付金额 × 比例；成团时计提、核销后结算、退款则作废。比例范围 0 ~ 50%。
+        </p>
+      </Modal>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// 用户管理：管理员查看 / 封禁 / 解封账号；不能操作自己与其他管理员
+// ---------------------------------------------------------------------------
+function UserManage() {
+  const me = currentUser()
+  const [rows, setRows] = useState<AdminUserVO[]>([])
+  const [total, setTotal] = useState(0)
+  const [query, setQuery] = useState<{ pageNum: number; pageSize: number; keyword?: string }>({ pageNum: 1, pageSize: 10 })
+  const [keyword, setKeyword] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const load = () => {
+    setLoading(true)
+    get<PageResult<AdminUserVO>>('/admin/users', { ...query })
+      .then((d) => {
+        setRows(d.list ?? [])
+        setTotal(d.total ?? 0)
+      })
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(load, [query])
+
+  const toggle = async (row: AdminUserVO) => {
+    const next = row.status === 1 ? 0 : 1
+    await patch<null>(`/admin/users/${row.id}/status`, { status: next })
+    message.success(next === 1 ? '账号已解封' : '账号已封禁，将无法登录')
+    load()
+  }
+
+  const roleLabel: Record<string, string> = { RESIDENT: '居民', LEADER: '团长', ADMIN: '管理员' }
+  const roleColor: Record<string, string> = { RESIDENT: 'blue', LEADER: 'orange', ADMIN: 'red' }
+
+  const columns: ColumnsType<AdminUserVO> = [
+    { title: 'ID', dataIndex: 'id', width: 60 },
+    { title: '用户名', dataIndex: 'username', width: 130 },
+    { title: '姓名', dataIndex: 'realName', width: 110, render: (v?: string) => v || '-' },
+    { title: '手机号', dataIndex: 'phone', width: 130, render: (v?: string) => v || '-' },
+    {
+      title: '角色', width: 130,
+      render: (_: unknown, r: AdminUserVO) => (
+        <Space size={4}>
+          {(r.roles ?? []).map((role) => (
+            <Tag bordered={false} color={roleColor[role] ?? 'default'} key={role}>{roleLabel[role] ?? role}</Tag>
+          ))}
+        </Space>
+      )
+    },
+    {
+      title: '状态', width: 90,
+      render: (_: unknown, r: AdminUserVO) =>
+        r.status === 1
+          ? <Tag bordered={false} color="green">正常</Tag>
+          : <Tag bordered={false} color="red">已封禁</Tag>
+    },
+    { title: '注册时间', width: 160, render: (_: unknown, r: AdminUserVO) => (r.createdAt ? fmtTime(r.createdAt) : '-') },
+    {
+      title: '操作', width: 110, fixed: 'right',
+      render: (_: unknown, r: AdminUserVO) => {
+        const isAdminAccount = (r.roles ?? []).includes('ADMIN')
+        const isSelf = r.id === me?.userId
+        if (isAdminAccount || isSelf) {
+          return <span className="gp-section-desc">{isSelf ? '当前账号' : '不可操作'}</span>
+        }
+        return (
+          <Popconfirm
+            title={r.status === 1 ? '封禁该账号？' : '解封该账号？'}
+            description={r.status === 1 ? '封禁后该账号无法登录与刷新令牌' : undefined}
+            onConfirm={() => toggle(r)}
+          >
+            <Button size="small" danger={r.status === 1}>{r.status === 1 ? '封禁' : '解封'}</Button>
+          </Popconfirm>
+        )
+      }
+    }
+  ]
+
+  return (
+    <>
+      <div className="gp-table-toolbar">
+        <Input
+          allowClear
+          prefix={<SearchOutlined style={{ color: '#9aa7b5' }} />}
+          placeholder="搜索用户名 / 姓名 / 手机号"
+          style={{ width: 240 }}
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          onPressEnter={() => setQuery({ pageNum: 1, pageSize: 10, keyword: keyword || undefined })}
+        />
+        <Button onClick={() => { setKeyword(''); setQuery({ pageNum: 1, pageSize: 10 }) }}>重置</Button>
+        <span className="gp-section-desc">共 {total} 个账号 · 管理员账号不可封禁</span>
+      </div>
+      <Table<AdminUserVO>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={rows}
+        scroll={{ x: 1010 }}
+        pagination={{
+          current: query.pageNum, pageSize: query.pageSize, total,
+          showTotal: (t: number) => `共 ${t} 条`,
+          onChange: (p, s) => setQuery({ ...query, pageNum: p, pageSize: s })
+        }}
+      />
     </>
   )
 }

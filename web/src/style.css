@@ -483,8 +483,8 @@ body {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: flex-start;
   overflow: hidden;
   min-height: 320px;
   border-radius: 20px;
@@ -492,9 +492,10 @@ body {
   box-shadow: 0 10px 30px rgba(31, 26, 84, 0.06);
 }
 
-/* 商品大图：4:3 裁切，下方白色说明条放商品名和状态 */
+/* 商品大图：铺满整个色块区域，不留底色边；下方白色说明条放商品名和状态 */
 .gp-detail-img {
   display: block;
+  flex: 1 1 auto;
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
@@ -512,7 +513,7 @@ body {
   box-sizing: border-box;
 }
 
-.gp-detail-char { font-size: 96px; font-weight: 800; line-height: 1; opacity: 0.95; }
+.gp-detail-char { font-size: 96px; font-weight: 800; line-height: 1; opacity: 0.95; margin: auto; }
 .gp-detail-visual-name { margin-top: 14px; font-size: 18px; font-weight: 700; }
 .gp-detail-caption .gp-detail-visual-name { margin: 0; }
 
@@ -578,7 +579,18 @@ body {
 }
 
 .gp-stat-label { font-size: 13px; opacity: 0.9; font-weight: 600; }
-.gp-stat-value { margin-top: 8px; font-size: 30px; font-weight: 800; line-height: 1.1; }
+/* 数字长度自适应：GMV 这类 6 位数金额在窄卡片里会撑破，按字符数降字号 */
+.gp-stat-value {
+  margin-top: 8px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
+}
+.gp-stat-value.size-md { font-size: 24px; }
+.gp-stat-value.size-sm { font-size: 19px; letter-spacing: -0.6px; }
 .gp-stat-extra { margin-top: 4px; font-size: 12px; opacity: 0.82; }
 
 .stat-orange { background: linear-gradient(135deg, #ff9a6b, #ff5f6d); }
@@ -765,6 +777,29 @@ body {
 .gp-thumb-fallback { font-size: 16px; font-weight: 800; color: #ff5f2e; }
 .gp-prod-name { font-weight: 600; color: #1f2a37; line-height: 1.4; }
 .gp-prod-desc { margin-top: 2px; font-size: 12px; color: #8b98a8; }
+
+/* 商品名可点击查看详情 */
+.gp-prod-cell-link { cursor: pointer; border-radius: 10px; transition: background 0.15s; }
+.gp-prod-cell-link:hover { background: #fff6f2; }
+.gp-prod-cell-link:hover .gp-prod-name { color: #ff4d2e; }
+
+/* 商品详情抽屉（后台）：与活动详情页的 .gp-detail-img 分开，避免互相覆盖 */
+.gp-detail-cover { margin-bottom: 14px; }
+.gp-admin-cover-img {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  border-radius: 16px;
+  background: #f5f7fa;
+}
+.gp-detail-name { margin: 0 0 8px; font-size: 20px; font-weight: 800; color: #1f2a37; }
+.gp-detail-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.gp-detail-block { margin-top: 18px; }
+.gp-detail-block-title { margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #6b7785; }
+.gp-detail-text { margin: 0; color: #1f2a37; line-height: 1.7; }
 
 /* ============ 优惠券 ============ */
 .gp-coupon-card {
