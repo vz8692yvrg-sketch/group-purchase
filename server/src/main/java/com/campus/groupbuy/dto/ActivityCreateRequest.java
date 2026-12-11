@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -14,6 +15,10 @@ public class ActivityCreateRequest {
 
     @NotNull(message = "商品不能为空")
     private Long productId;
+
+    /** 活动封面（团长上传），为空则用商品封面 */
+    @Size(max = 255, message = "封面地址过长")
+    private String coverImg;
 
     @NotNull(message = "团购价不能为空")
     @DecimalMin(value = "0.01", message = "团购价必须大于 0")

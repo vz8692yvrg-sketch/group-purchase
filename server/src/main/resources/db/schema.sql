@@ -14,6 +14,7 @@ CREATE TABLE sys_user (
     password   CHAR(60)     NOT NULL COMMENT 'BCrypt 密文',
     phone      VARCHAR(20)           DEFAULT NULL COMMENT '手机号，唯一',
     real_name  VARCHAR(32)           DEFAULT NULL COMMENT '真实姓名',
+    avatar     VARCHAR(255)          DEFAULT NULL COMMENT '头像地址',
     status     TINYINT      NOT NULL DEFAULT 1 COMMENT '1 正常 0 禁用',
     created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -74,6 +75,7 @@ CREATE TABLE product (
 CREATE TABLE group_activity (
     id              BIGINT        NOT NULL AUTO_INCREMENT,
     product_id      BIGINT        NOT NULL,
+    cover_img       VARCHAR(255)           DEFAULT NULL COMMENT '活动封面（为空取商品封面）',
     pickup_point_id BIGINT        NOT NULL,
     group_price     DECIMAL(10, 2) NOT NULL COMMENT '团购价',
     target_count    INT           NOT NULL COMMENT '成团人数',

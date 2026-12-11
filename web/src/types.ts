@@ -20,9 +20,35 @@ export interface LoginResult {
   userId: number
   username: string
   realName?: string
+  /** 头像地址：/uploads/xxx.png */
+  avatar?: string
   accessToken: string
   refreshToken: string
   roles: Role[]
+}
+
+/** 个人中心资料 */
+export interface UserProfileVO {
+  userId: number
+  username: string
+  realName?: string
+  phone?: string
+  avatar?: string
+  roles: Role[]
+  createdAt?: string
+}
+
+export interface ProfileUpdateForm {
+  username: string
+  realName?: string
+  phone?: string
+  avatar?: string
+}
+
+export interface PasswordChangeForm {
+  oldPassword: string
+  newPassword: string
+  confirmPassword: string
 }
 
 export interface LoginForm {
@@ -220,6 +246,8 @@ export interface StatsOverviewVO {
 
 export interface CreateActivityForm {
   productId: number
+  /** 团长上传的活动封面，为空用商品封面 */
+  coverImg?: string
   groupPrice: number
   targetCount: number
   limitPerUser: number

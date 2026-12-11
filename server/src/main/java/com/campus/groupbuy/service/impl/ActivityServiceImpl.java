@@ -81,6 +81,7 @@ public class ActivityServiceImpl implements ActivityService {
         }
         GroupActivity activity = new GroupActivity();
         activity.setProductId(request.getProductId());
+        activity.setCoverImg(request.getCoverImg());
         activity.setPickupPointId(point.getId());
         activity.setGroupPrice(request.getGroupPrice());
         activity.setTargetCount(request.getTargetCount());

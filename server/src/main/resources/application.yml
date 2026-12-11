@@ -10,6 +10,11 @@ spring:
     name: group-purchase-server
   profiles:
     active: dev
+  servlet:
+    multipart:
+      # 头像与活动封面走这里，单文件 5MB 上限与 FileController 的校验保持一致
+      max-file-size: 5MB
+      max-request-size: 6MB
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
@@ -37,6 +42,9 @@ app:
   pay:
     # 模拟支付签名密钥，生产环境通过 PAY_SECRET 注入
     secret: ${PAY_SECRET:}
+  upload:
+    # 图片上传目录，容器部署时挂载卷持久化
+    dir: ${UPLOAD_DIR:./uploads}
 
 springdoc:
   api-docs:

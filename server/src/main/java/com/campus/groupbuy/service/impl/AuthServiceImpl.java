@@ -68,10 +68,15 @@ public class AuthServiceImpl implements AuthService {
         }
         List<String> roles = sysUserMapper.selectRoleCodes(user.getId());
         log.info("用户登录成功 userId={} username={}", user.getId(), user.getUsername());
-        return new LoginVO(user.getId(), user.getUsername(),
-                jwtUtils.createAccessToken(user.getId(), user.getUsername(), roles),
-                jwtUtils.createRefreshToken(user.getId(), user.getUsername(), roles),
-                roles);
+        return LoginVO.builder()
+                .userId(user.getId())
+                .username(user.getUsername())
+                .realName(user.getRealName())
+                .avatar(user.getAvatar())
+                .accessToken(jwtUtils.createAccessToken(user.getId(), user.getUsername(), roles))
+                .refreshToken(jwtUtils.createRefreshToken(user.getId(), user.getUsername(), roles))
+                .roles(roles)
+                .build();
     }
 
     @Override
@@ -86,11 +91,19 @@ public class AuthServiceImpl implements AuthService {
             throw new BizException(ResultCode.UNAUTHORIZED, "令牌类型错误");
         }
         Long userId = Long.valueOf(claims.getSubject());
-        String username = claims.get("username", String.class);
         List<String> roles = sysUserMapper.selectRoleCodes(userId);
-        return new LoginVO(userId, username,
-                jwtUtils.createAccessToken(userId, username, roles),
-                jwtUtils.createRefreshToken(userId, username, roles),
-                roles);
+        // 用户名与头像可能已被修改，刷新时以库里的最新资料为准
+        SysUser current = sysUserMapper.selectById(userId);
+        String username = current != null
+                ? current.getUsername() : claims.get("username", String.class);
+        return LoginVO.builder()
+                .userId(userId)
+                .username(username)
+                .realName(current == null ? null : current.getRealName())
+                .avatar(current == null ? null : current.getAvatar())
+                .accessToken(jwtUtils.createAccessToken(userId, username, roles))
+                .refreshToken(jwtUtils.createRefreshToken(userId, username, roles))
+                .roles(roles)
+                .build();
     }
 }

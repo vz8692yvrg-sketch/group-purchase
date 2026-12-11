@@ -16,6 +16,8 @@ public class SysUser {
     private String password;
     private String phone;
     private String realName;
+    /** 头像地址：/uploads/xxx.png 或外链 */
+    private String avatar;
     private Integer status;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

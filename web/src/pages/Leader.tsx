@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { CopyOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import CoverImage, { coverUrlOf } from '../components/CoverImage'
+import ImageUpload from '../components/ImageUpload'
 import Countdown from '../components/Countdown'
 import { get, post } from '../api'
 import { ACTIVITY_STATUS, ORDER_STATUS, fmtTime } from '../constants'
@@ -101,6 +102,7 @@ export default function Leader() {
     const end = start.add(values.hours, 'hour')
     await post<number>('/activities', {
       productId: values.productId,
+      coverImg: values.coverImg || null,
       groupPrice: values.groupPrice,
       targetCount: values.targetCount,
       limitPerUser: values.limitPerUser,
@@ -410,6 +412,13 @@ export default function Leader() {
                         label: p.name + '（原价 ¥' + p.originPrice + '）'
                       }))}
                     />
+                  </Form.Item>
+                  <Form.Item
+                    name="coverImg"
+                    label="活动封面"
+                    extra="选填。不上传时使用商品自带封面；建议正方形图片，展示在列表卡片顶部"
+                  >
+                    <ImageUpload size={104} placeholder="上传封面" />
                   </Form.Item>
                   <Form.Item name="groupPrice" label="团购价" rules={[{ required: true, message: '请输入团购价' }]}>
                     <InputNumber size="large" min={0.01} precision={2} style={{ width: '100%' }} addonBefore="¥" />

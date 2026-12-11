@@ -52,8 +52,17 @@ public class AuthController {
     public Result<LoginVO> me() {
         Long userId = CurrentUser.id();
         SysUser user = sysUserMapper.selectById(userId);
+        if (user == null) {
+            return Result.ok(LoginVO.builder().userId(userId).build());
+        }
         List<String> roles = sysUserMapper.selectRoleCodes(userId);
-        LoginVO vo = new LoginVO(userId, user.getUsername(), null, null, roles);
+        LoginVO vo = LoginVO.builder()
+                .userId(userId)
+                .username(user.getUsername())
+                .realName(user.getRealName())
+                .avatar(user.getAvatar())
+                .roles(roles)
+                .build();
         return Result.ok(vo);
     }
 }

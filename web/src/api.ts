@@ -77,6 +77,14 @@ export async function del<T>(url: string): Promise<T> {
   return res.data.data
 }
 
+/** 上传图片：返回后端写入后的相对地址（/uploads/xxx.png） */
+export async function upload(file: File): Promise<string> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await http.post<Result<string>>('/files/upload', form)
+  return res.data.data
+}
+
 export function currentUser(): LoginResult | null {
   const raw = localStorage.getItem(USER_KEY)
   if (!raw) return null

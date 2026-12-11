@@ -856,3 +856,9 @@ VALUES (21, 1, 12.90, 5, 2, DATE_ADD(NOW(), INTERVAL 40 MINUTE), DATE_ADD(NOW(),
 INSERT INTO notice(title, content, top_flag, status) VALUES
 ('冷链商品配送时间调整', '受低温天气影响，冷链类商品的干线运输时间顺延半天，自提时间以团长通知为准，给您带来不便敬请谅解。', 1, 1),
 ('冬季自提点营业时间说明', '12 月起各小区自提点开放时间调整为 9:00—20:00，请居民按核销码页面的时间前往取货。', 0, 1);
+
+-- 优惠券模板：新人无门槛 + 两张满减（首页「优惠券」页的基线数据）
+INSERT INTO coupon(name, threshold, amount, total, received, start_time, end_time, status) VALUES
+('新人无门槛券', 0.00, 2.00, 200, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 180 DAY), 1),
+('满20减3元券', 20.00, 3.00, 300, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 90 DAY), 1),
+('满50减8元券', 50.00, 8.00, 200, 0, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 90 DAY), 1);

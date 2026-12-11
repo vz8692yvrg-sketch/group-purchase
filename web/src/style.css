@@ -950,3 +950,88 @@ body {
   background: rgba(255, 255, 255, .26);
   color: #fff;
 }
+
+/* ---------- 顶部用户区（可点击进个人中心） ---------- */
+.gp-user-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .18s;
+}
+.gp-user-info:hover { background: #fff3ec; }
+.gp-avatar-img { object-fit: cover; display: block; }
+
+/* ---------- 图片上传 ---------- */
+.gp-uploader { display: inline-block; }
+.gp-uploader-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px dashed #dcdce3;
+  border-radius: 12px;
+  background: #fafafb;
+  cursor: pointer;
+  transition: border-color .18s, background .18s;
+}
+.gp-uploader-box:hover { border-color: #ff8a4c; background: #fff8f4; }
+.gp-uploader-box.circle { border-radius: 50%; }
+.gp-uploader-img { width: 100%; height: 100%; object-fit: cover; }
+.gp-uploader-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #9a9aa5;
+  font-size: 12.5px;
+}
+.gp-uploader-empty .anticon { font-size: 18px; color: #c2c2cc; }
+.gp-uploader-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .35);
+  color: #fff;
+  font-size: 18px;
+}
+.gp-uploader-clear {
+  margin-top: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #9a9aa5;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gp-uploader-clear:hover { color: #f04e23; }
+
+/* ---------- 个人中心 ---------- */
+.gp-profile-card { text-align: center; padding: 12px 0 4px; }
+.gp-profile-avatar { display: inline-flex; }
+.gp-profile-avatar-text {
+  display: inline-grid;
+  place-items: center;
+  color: #fff;
+  font-size: 34px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #ff9a6b, #ff5f6d);
+}
+.gp-profile-name { margin-top: 14px; font-size: 18px; font-weight: 700; color: var(--gp-ink); }
+.gp-profile-sub { margin-top: 4px; color: #9a9aa5; font-size: 13px; }
+.gp-profile-tags { margin-top: 12px; display: flex; justify-content: center; gap: 6px; }
+.gp-profile-meta {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed #eee;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #8a8a95;
+  font-size: 12.5px;
+}

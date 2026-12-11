@@ -75,6 +75,10 @@ services:
       PAY_SECRET: ${PAY_SECRET:-group-purchase-dev-pay-secret}
       # prod profile 的 url 写死了 useSSL=true，容器内 MySQL 未开 SSL，这里整条覆盖
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/group_purchase?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+      # 上传目录挂到卷上，重建容器不丢头像与活动封面
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - gp-uploads:/app/uploads
     ports:
       - "8088:8080"
     healthcheck:
@@ -108,6 +112,7 @@ services:
 volumes:
   mysql-data:
   redis-data:
+  gp-uploads:
 
 networks:
   gp-net:

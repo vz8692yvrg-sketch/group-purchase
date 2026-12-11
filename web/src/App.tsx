@@ -11,6 +11,7 @@ import Orders from './pages/Orders'
 import Leader from './pages/Leader'
 import Admin from './pages/Admin'
 import Coupons from './pages/Coupons'
+import Profile from './pages/Profile'
 import { TOKEN_KEY, USER_KEY, AUTH_EVENT, currentUser, hasRole, notifyAuthChange } from './api'
 import type { Role } from './types'
 
@@ -84,8 +85,14 @@ function Shell() {
         </nav>
 
         <div className="gp-user">
-          <span className="gp-avatar">{initial}</span>
-          <span className="gp-username">{user?.realName || user?.username}</span>
+          <div className="gp-user-info" onClick={() => navigate('/profile')} title="个人中心">
+            {user?.avatar ? (
+              <img className="gp-avatar gp-avatar-img" src={user.avatar} alt="头像" />
+            ) : (
+              <span className="gp-avatar">{initial}</span>
+            )}
+            <span className="gp-username">{user?.realName || user?.username}</span>
+          </div>
           {(user?.roles ?? []).map((r) => (
             <Tag className="gp-role-tag" color="orange" key={r} bordered={false}>
               {ROLE_LABEL[r]}
@@ -101,6 +108,7 @@ function Shell() {
           <Route path="/activities/:id" element={<ActivityDetail />} />
           <Route path="/orders" element={<Orders />} />
           <Route path="/coupons" element={<Coupons />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="/leader" element={isLeader ? <Leader /> : <Navigate to={home} />} />
           <Route path="/admin" element={isAdmin ? <Admin /> : <Navigate to={home} />} />
           <Route path="*" element={<Navigate to={home} />} />

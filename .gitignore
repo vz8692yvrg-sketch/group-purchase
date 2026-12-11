@@ -29,3 +29,8 @@ release/
 _diag_*.png
 _v_*.png
 diag_search.cjs
+
+# 运行时上传的图片（头像 / 活动封面）
+uploads/
+server/uploads/
+

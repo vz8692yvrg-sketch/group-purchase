@@ -39,9 +39,9 @@ public interface GroupActivityMapper {
             + "WHERE id = #{id} AND status = #{from}")
     int casStatus(@Param("id") Long id, @Param("from") Integer from, @Param("to") Integer to);
 
-    @Insert("INSERT INTO group_activity(product_id, pickup_point_id, group_price, target_count, "
+    @Insert("INSERT INTO group_activity(product_id, cover_img, pickup_point_id, group_price, target_count, "
             + "limit_per_user, start_time, end_time, stock, sold, status, version) VALUES "
-            + "(#{productId}, #{pickupPointId}, #{groupPrice}, #{targetCount}, #{limitPerUser}, "
+            + "(#{productId}, #{coverImg}, #{pickupPointId}, #{groupPrice}, #{targetCount}, #{limitPerUser}, "
             + "#{startTime}, #{endTime}, #{stock}, 0, #{status}, 0)")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(GroupActivity activity);

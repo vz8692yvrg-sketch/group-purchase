@@ -13,6 +13,8 @@ public class GroupActivity {
 
     private Long id;
     private Long productId;
+    /** 团长上传的活动封面，为空时前端回落到商品封面 */
+    private String coverImg;
     private Long pickupPointId;
     private BigDecimal groupPrice;
     private Integer targetCount;

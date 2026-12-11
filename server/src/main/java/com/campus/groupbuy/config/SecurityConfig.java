@@ -51,6 +51,8 @@ public class SecurityConfig {
                         .requestMatchers("/doc.html", "/webjars/**", "/v3/api-docs/**",
                                 "/swagger-ui/**", "/swagger-resources/**", "/favicon.ico", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/activities/**", "/api/pickup-points/**").permitAll()
+                        // 上传的图片由 <img> 直接引用，浏览器不带 Authorization 头，必须放行只读访问
+                        .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, resp, ex) -> write(resp, 401, ResultCode.UNAUTHORIZED))
