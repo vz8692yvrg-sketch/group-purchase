@@ -20,4 +20,15 @@ public final class CurrentUser {
         }
         return id;
     }
+
+    /** 当前登录用户是否拥有指定角色（不带 ROLE_ 前缀，如 "ADMIN"） */
+    public static boolean hasRole(String role) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return false;
+        }
+        String authority = "ROLE_" + role;
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> authority.equals(a.getAuthority()));
+    }
 }

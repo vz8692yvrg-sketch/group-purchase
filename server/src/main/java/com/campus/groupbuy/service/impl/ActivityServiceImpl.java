@@ -20,6 +20,7 @@ import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +39,8 @@ public class ActivityServiceImpl implements ActivityService {
     private final PickupPointMapper pickupPointMapper;
     private final ProductMapper productMapper;
     private final ActivityCacheService activityCacheService;
+    /** 延迟获取，避免与 SettleService 形成构造期循环依赖 */
+    private final ObjectProvider<SettleService> settleServiceProvider;
 
     @Override
     public PageResult<ActivityVO> page(ActivityQuery query) {
