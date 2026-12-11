@@ -143,6 +143,12 @@ export interface SortingRowVO {
   payTime?: string
 }
 
+/** 参团成员（详情页头像墙，昵称已脱敏） */
+export interface ParticipantVO {
+  name: string
+  avatar?: string
+}
+
 export interface ActivityVO {
   id: number
   productId: number

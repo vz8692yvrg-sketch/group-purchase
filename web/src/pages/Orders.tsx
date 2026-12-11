@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Tag, Button, Space, message, Modal, Descriptions, Input } from 'antd'
+import { Card, Table, Tag, Button, Space, message, Modal, Descriptions, Input, Grid, Pagination } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { get, post } from '../api'
+import PayModal from '../components/PayModal'
 import type { OrderDetailVO, OrderVO, PageQuery, PageResult } from '../types'
 import { fmtTime } from '../constants'
+
+/** 手机（<768px）把订单表格换成卡片，避免关键字段要横滑才看得到 */
+const { useBreakpoint } = Grid
 
 interface StatusMeta {
   text: string
@@ -18,7 +22,7 @@ const REFUND_STATUS: Record<number, StatusMeta> = {
 
 const STATUS: Record<number, StatusMeta> = {
   0: { text: '待支付', color: 'orange' },
-  1: { text: '拼团中', color: 'gold' },
+  1: { text: '已支付', color: 'gold' },
   2: { text: '待提货', color: 'green' },
   3: { text: '已核销', color: 'default' },
   4: { text: '已取消', color: 'default' },
@@ -26,11 +30,15 @@ const STATUS: Record<number, StatusMeta> = {
 }
 
 export default function Orders() {
+  const screens = useBreakpoint()
+  const isMobile = !screens.md
   const [rows, setRows] = useState<OrderVO[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [page, setPage] = useState<PageQuery>({ pageNum: 1, pageSize: 8 })
   const [detail, setDetail] = useState<OrderDetailVO | null>(null)
+  // 待支付订单：点「去支付」拉起同一个收银台弹窗
+  const [payTarget, setPayTarget] = useState<{ id: number; amount: number; qty?: number; name?: string } | null>(null)
   // 售后申请
   const [refunding, setRefunding] = useState<OrderVO | null>(null)
   const [reason, setReason] = useState('')
@@ -52,15 +60,13 @@ export default function Orders() {
   }, [page])
 
   const pay = async (row: OrderVO) => {
-    const outTradeNo = 'WEB' + row.id + '_' + Date.now()
-    const sign = await get<string>('/payments/sign', {
-      orderId: row.id, outTradeNo, amount: row.amount
-    })
-    await post<null>('/payments/callback', {
-      orderId: row.id, outTradeNo, amount: row.amount, sign
-    })
-    message.success('支付成功，已参团；满成团人数后订单转为待提货')
-    load(page)
+    setPayTarget({ id: row.id, amount: row.amount, qty: row.quantity, name: row.productName })
+  }
+
+  const onPaid = async () => {
+    message.success('支付成功，凭核销码到自提点取货')
+    setPayTarget(null)
+    await load(page)
   }
 
   const cancel = async (row: OrderVO) => {
@@ -130,7 +136,7 @@ export default function Orders() {
         <Space>
           <Button type="link" size="small" onClick={() => show(r)}>详情</Button>
           {r.status === 0 && (
-            <Button type="primary" size="small" onClick={() => pay(r)}>模拟支付</Button>
+            <Button type="primary" size="small" onClick={() => pay(r)}>去支付</Button>
           )}
           {r.status === 0 && (
             <Button type="link" size="small" danger onClick={() => cancel(r)}>取消</Button>
@@ -157,24 +163,79 @@ export default function Orders() {
     <div>
       <div className="gp-page-head">
         <h1 className="gp-page-title">我的订单</h1>
-        <p className="gp-page-sub">查看订单进度、完成支付，凑满成团人数后凭核销码到自提点提货</p>
+        <p className="gp-page-sub">查看订单进度、完成支付，凭核销码到自提点取货</p>
       </div>
 
       <Card className="gp-table-card">
-        <Table<OrderVO>
-          rowKey="id"
-          loading={loading}
-          columns={columns}
-          dataSource={rows}
-          scroll={{ x: 'max-content' }}
-          pagination={{
-            current: page.pageNum,
-            pageSize: page.pageSize,
-            total,
-            showTotal: (t: number) => `共 ${t} 条`,
-            onChange: (p, s) => setPage({ pageNum: p, pageSize: s })
-          }}
-        />
+        {isMobile ? (
+          <div style={{ padding: '12px 0 4px' }}>
+            {loading && <div className="gp-mempty">加载中…</div>}
+            {!loading && rows.length === 0 && <div className="gp-mempty">还没有订单，去挑一场团购吧</div>}
+            {rows.map((r) => {
+              const meta = STATUS[r.status] ?? STATUS[0]
+              const refund = r.refundStatus != null ? REFUND_STATUS[r.refundStatus] : null
+              return (
+                <div className="gp-mcard" key={r.id}>
+                  <div className="gp-mcard-head">
+                    <span className="gp-mcard-no">GP{String(r.orderNo ?? r.id).replace(/^GP/, '')}</span>
+                    <Space size={4}>
+                      <Tag color={meta.color} bordered={false}>{meta.text}</Tag>
+                      {refund ? <Tag bordered={false} color={refund.color}>{refund.text}</Tag> : null}
+                    </Space>
+                  </div>
+                  <div className="gp-mcard-body">
+                    <div className="gp-mcard-title">{r.productName} × {r.quantity}</div>
+                    <div className="gp-mcard-row">
+                      <span>实付 <b className="gp-mcard-price">¥{r.amount}</b></span>
+                      {(r.discountAmount ?? 0) > 0 && <span>已减 ¥{r.discountAmount}</span>}
+                    </div>
+                    <div className="gp-mcard-row">
+                      <span>{fmtTime(r.createdAt)}</span>
+                    </div>
+                  </div>
+                  <div className="gp-mcard-foot">
+                    <Button size="small" onClick={() => show(r)}>详情</Button>
+                    {r.status === 0 && (
+                      <Button type="primary" size="small" onClick={() => pay(r)}>去支付</Button>
+                    )}
+                    {r.status === 0 && (
+                      <Button size="small" danger onClick={() => cancel(r)}>取消</Button>
+                    )}
+                    {(r.status === 1 || r.status === 2) && (r.refundStatus === null || r.refundStatus === undefined) && (
+                      <Button size="small" danger onClick={() => { setRefunding(r); setReason('') }}>
+                        申请售后
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+            <div className="gp-mpager">
+              <Pagination
+                simple
+                current={page.pageNum}
+                pageSize={page.pageSize}
+                total={total}
+                onChange={(p, s) => setPage({ pageNum: p, pageSize: s })}
+              />
+            </div>
+          </div>
+        ) : (
+          <Table<OrderVO>
+            rowKey="id"
+            loading={loading}
+            columns={columns}
+            dataSource={rows}
+            scroll={{ x: 'max-content' }}
+            pagination={{
+              current: page.pageNum,
+              pageSize: page.pageSize,
+              total,
+              showTotal: (t: number) => `共 ${t} 条`,
+              onChange: (p, s) => setPage({ pageNum: p, pageSize: s })
+            }}
+          />
+        )}
       </Card>
 
       <Modal
@@ -232,6 +293,17 @@ export default function Orders() {
           </Descriptions>
         )}
       </Modal>
+
+      <PayModal
+        open={payTarget !== null}
+        order={payTarget}
+        productName={payTarget?.name}
+        onPaid={onPaid}
+        onClose={() => {
+          setPayTarget(null)
+          message.info('订单已保留，可在「我的订单」里继续支付')
+        }}
+      />
     </div>
   )
 }

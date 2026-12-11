@@ -281,7 +281,7 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 > 「已结束」只能由倒计时到点自动收团，任何角色都不能手动设置；成团与否按「已付款人数 ≥ 成团目标」自动判定，成团后订单才转待提货。
 > 管理员下架商品会立刻停止接单：待开始的团取消，进行中未成团的团终止并逐单退款，已成团的团正常收团（已付款订单保持待提货，仍可核销）。
 
-## 7. 接口一览（51 个）
+## 7. 接口一览（52 个）
 
 | 方法 | 路径 | 说明 | 权限 |
 | --- | --- | --- | --- |
@@ -294,6 +294,7 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 | POST | /api/leader/products | 团长开团时自己上架商品（直接上架） | LEADER |
 | GET | /api/activities | 活动组合条件分页 | 公开 |
 | GET | /api/activities/{id} | 活动详情（走缓存） | 公开 |
+| GET | /api/activities/{id}/participants | 已参团成员（头像墙，昵称脱敏） | 登录 |
 | POST | /api/activities | 团长开团（团购价必须低于商品原价） | LEADER |
 | PATCH | /api/activities/{id}/status | 活动状态变更（状态机；1→3 自动退款） | LEADER（本点位）/ ADMIN（全平台） |
 | POST | /api/orders | 参团下单（限流 + 预扣 + CAS） | RESIDENT |

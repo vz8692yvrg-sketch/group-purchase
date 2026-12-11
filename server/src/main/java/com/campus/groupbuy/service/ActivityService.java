@@ -4,12 +4,18 @@ import com.campus.groupbuy.common.PageResult;
 import com.campus.groupbuy.dto.ActivityCreateRequest;
 import com.campus.groupbuy.dto.ActivityQuery;
 import com.campus.groupbuy.vo.ActivityVO;
+import com.campus.groupbuy.vo.ParticipantVO;
+
+import java.util.List;
 
 public interface ActivityService {
 
     PageResult<ActivityVO> page(ActivityQuery query);
 
     ActivityVO detail(Long id);
+
+    /** 已参团成员（脱敏昵称 + 头像），详情页「谁在这个团里」用 */
+    List<ParticipantVO> participants(Long id, int limit);
 
     Long create(ActivityCreateRequest request);
 

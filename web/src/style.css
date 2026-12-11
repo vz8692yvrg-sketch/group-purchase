@@ -609,7 +609,8 @@ body {
 @media (max-width: 860px) {
   .gp-header { gap: 12px; padding: 0 16px; }
   .gp-logo-text { display: none; }
-  .gp-nav-item span { display: none; }
+  /* 只藏文字，图标（.anticon 也是 span）必须留着，否则导航项会塌成一个空圆点 */
+  .gp-nav-item .gp-nav-label { display: none; }
   .gp-nav-item { padding: 9px 11px; }
   .gp-username, .gp-role-tag { display: none; }
   .gp-content { padding: 18px 16px 40px; }
@@ -806,8 +807,118 @@ body {
 .gp-detail-block-title { margin-bottom: 6px; font-size: 13px; font-weight: 600; color: #6b7785; }
 .gp-detail-text { margin: 0; color: #1f2a37; line-height: 1.7; }
 
-/* ============ 优惠券 ============ */
-.gp-coupon-card {
+/* ============ 详情页：参团头像墙（拼多多式小条） ============ */
+.gp-join-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 4px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #fff5f0 0%, #fffaf7 100%);
+  border: 1px solid #ffe2d4;
+}
+.gp-join-avatars { display: flex; align-items: center; flex: 0 0 auto; }
+.gp-join-avatar {
+  width: 30px;
+  height: 30px;
+  margin-left: -8px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  object-fit: cover;
+  background: #ffd9c7;
+  color: #c2410c;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: content-box;
+}
+.gp-join-avatar:first-child { margin-left: 0; }
+.gp-join-more { background: #ffe7db; color: #b45309; }
+.gp-join-empty { background: #f1f3f6; color: #a0aab6; }
+.gp-join-text { font-size: 13px; color: #6b3b22; line-height: 1.5; }
+.gp-join-text b { color: #e4442b; font-weight: 700; }
+.gp-join-hint { color: #b1704f; }
+
+/* ============ 收银台弹窗（模拟微信 / 支付宝） ============ */
+.gp-pay-modal .ant-modal-content { padding: 0; border-radius: 20px; overflow: hidden; }
+.gp-pay-sheet { padding: 26px 24px 18px; }
+.gp-pay-head { display: flex; flex-direction: column; gap: 5px; }
+.gp-pay-title { font-size: 18px; font-weight: 800; color: #1f2a37; }
+.gp-pay-sub { font-size: 12px; color: #8b97a5; }
+.gp-pay-amount {
+  margin: 16px 0 4px;
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: #1f2a37;
+  line-height: 1.1;
+}
+.gp-pay-amount span { font-size: 22px; margin-right: 2px; font-weight: 700; }
+.gp-pay-hint { font-size: 12px; color: #9aa7b5; margin-bottom: 18px; }
+.gp-pay-methods { display: flex; flex-direction: column; gap: 10px; }
+.gp-pay-method {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px solid #eceff3;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color .15s, background .15s;
+}
+.gp-pay-method.on { border-color: #ff5a3c; background: #fff7f4; }
+.gp-pay-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 17px;
+}
+.gp-pay-logo.wechat { background: #07c160; }
+.gp-pay-logo.alipay { background: #1677ff; }
+.gp-pay-method-name { flex: 1; font-weight: 600; color: #1f2a37; font-size: 15px; }
+.gp-pay-check { color: #ff5a3c; font-size: 18px; line-height: 1; }
+.gp-pay-submit {
+  width: 100%;
+  height: 48px;
+  margin-top: 18px;
+  border: 0;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gp-pay-submit.wechat { background: #07c160; }
+.gp-pay-submit.alipay { background: #1677ff; }
+.gp-pay-submit:disabled { opacity: .65; cursor: not-allowed; }
+.gp-pay-later {
+  width: 100%;
+  height: 40px;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: #8b97a5;
+  font-size: 14px;
+  cursor: pointer;
+}
+.gp-pay-tip {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #9aa7b5;
+}
+
+/* ============ 优惠券 ============ */.gp-coupon-card {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1088,4 +1199,173 @@ body {
   gap: 6px;
   color: #8a8a95;
   font-size: 12.5px;
+}
+
+/* ============ 手机浏览器（≤768px）：导航下沉到底部，表格改卡片 ============ */
+@media (max-width: 768px) {
+  html, body, #root { overflow-x: hidden; }
+
+  /* ---- 顶部只留 logo 和头像 ---- */
+  .gp-header {
+    height: 54px;
+    padding: 0 12px;
+    gap: 8px;
+    justify-content: space-between;
+    /* 关键：backdrop-filter 会让子元素的 fixed 定位相对 header 而不是视口，
+       底部 tab 栏就会被吸到页面顶部，这里必须去掉 */
+    backdrop-filter: none;
+    background: #fff;
+  }
+  .gp-logo-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 17px; }
+  .gp-logo-text { display: none; }
+  .gp-user { gap: 4px; }
+  .gp-user-info { gap: 6px; }
+  .gp-avatar { width: 32px; height: 32px; font-size: 14px; }
+  .gp-username, .gp-role-tag { display: none; }
+  .gp-logout { padding: 4px 6px; }
+  .gp-logout-label { display: none !important; }
+
+  /* ---- 导航改成底部 tab 栏：图标 + 小字，拇指够得到 ---- */
+  .gp-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    flex: none;
+    gap: 0;
+    height: calc(58px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--gp-line);
+    box-shadow: 0 -6px 20px rgba(33, 48, 63, 0.06);
+  }
+  .gp-nav-item {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    border-radius: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--gp-muted);
+  }
+  .gp-nav-item:hover { background: transparent; }
+  .gp-nav-item .anticon { font-size: 19px; }
+  .gp-nav-label { display: inline !important; font-size: 11px; line-height: 1; }
+  .gp-nav-item.active { background: transparent; color: var(--gp-primary-deep); }
+  .gp-nav-item.active .anticon { transform: translateY(-1px); }
+  .gp-nav-item.active .gp-nav-label { font-weight: 700; }
+
+  /* ---- 内容区：底部留出 tab 栏高度 ---- */
+  .gp-content {
+    padding: 14px 12px calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* ---- 首页 ---- */
+  .gp-hero { padding: 22px 18px; border-radius: 20px; }
+  .gp-hero-title { font-size: 23px; margin: 12px 0 6px; }
+  .gp-hero-subtitle { font-size: 13.5px; line-height: 1.7; }
+  .gp-hero-actions { margin-top: 16px; gap: 10px; }
+  .gp-hero-actions .ant-input-search { width: 100%; }
+  .gp-hero-actions .ant-select { width: 100%; }
+
+  .gp-notice-bar { margin: 12px 0 0; padding: 10px 12px; gap: 8px; }
+  .gp-notice-text { font-size: 13px; }
+  .gp-notice-more { font-size: 11.5px; }
+
+  /* 分类胶囊改换行，别让人以为被截断 */
+  .gp-cat-row {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 0 2px;
+    overflow: visible;
+  }
+  .gp-cat { height: 32px; padding: 0 13px; font-size: 13px; }
+
+  .gp-section-title { font-size: 17px; }
+  .gp-section-desc { font-size: 12px; }
+  .gp-activity-card { border-radius: 16px; }
+  .gp-activity-card .ant-card-body { padding: 14px 14px 16px; }
+  .gp-cover { height: 150px; }
+  .gp-cover-char { font-size: 46px; }
+  .gp-price { font-size: 21px; }
+  .gp-activity-name { font-size: 15px; }
+
+  /* ---- 页面通用 ---- */
+  .gp-page-title { font-size: 21px; }
+  .gp-page-sub { font-size: 12.5px; line-height: 1.6; }
+  .gp-page-head { margin-bottom: 14px; }
+  .gp-page-card, .gp-table-card, .gp-tabs-card { border-radius: 16px; }
+  .gp-table-card .ant-card-body { padding: 2px 12px 12px; }
+  .gp-tabs-card .ant-tabs-nav { padding: 4px 12px 0; }
+  .gp-tabs-card .ant-tabs-tab { font-size: 13.5px; padding: 10px 0; }
+
+  /* ---- 活动详情 ---- */
+  .gp-detail-visual { border-radius: 16px; }
+  .gp-detail-price { font-size: 30px; }
+  .gp-detail-caption { padding: 14px 16px; }
+  .gp-buy-bar { gap: 10px; }
+  .gp-buy-bar .ant-btn-block, .gp-buy-bar > .ant-btn { width: 100%; }
+  .gp-coupon-pick { flex-wrap: wrap; gap: 8px; }
+  .gp-coupon-pick .ant-select { flex: 1 1 100%; min-width: 0; }
+
+  /* ---- 表格：手机上能横滑，字号收一点 ---- */
+  .gp-table-card .ant-table { font-size: 13px; }
+  .gp-table-card .ant-table-cell { padding: 10px 8px !important; }
+
+  /* ---- 弹窗 / 抽屉 ---- */
+  .ant-modal { max-width: calc(100vw - 20px); margin: 8px auto; }
+  .ant-drawer-content-wrapper { max-width: 100vw; }
+
+  /* ---- 卡片式列表（订单 / 我的券） ---- */
+  .gp-mcard {
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: var(--gp-card-shadow);
+    overflow: hidden;
+  }
+  .gp-mcard + .gp-mcard { margin-top: 12px; }
+  .gp-mcard-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px 0;
+  }
+  .gp-mcard-no {
+    color: #9aa4b2;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+  }
+  .gp-mcard-body { padding: 10px 14px 4px; }
+  .gp-mcard-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--gp-ink);
+    line-height: 1.4;
+  }
+  .gp-mcard-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+    font-size: 12.5px;
+    color: var(--gp-muted);
+  }
+  .gp-mcard-price { color: #ff4d2e; font-size: 19px; font-weight: 800; }
+  .gp-mcard-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px 12px;
+    border-top: 1px solid var(--gp-line);
+  }
+  .gp-mempty { padding: 32px 0; text-align: center; color: var(--gp-muted); font-size: 13px; }
+  .gp-mpager { display: flex; justify-content: center; padding: 14px 0 6px; }
 }

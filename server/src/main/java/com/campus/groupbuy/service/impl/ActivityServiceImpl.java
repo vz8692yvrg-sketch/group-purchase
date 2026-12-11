@@ -10,6 +10,7 @@ import com.campus.groupbuy.entity.GroupActivity;
 import com.campus.groupbuy.entity.PickupPoint;
 import com.campus.groupbuy.entity.Product;
 import com.campus.groupbuy.mapper.GroupActivityMapper;
+import com.campus.groupbuy.mapper.GroupOrderMapper;
 import com.campus.groupbuy.mapper.PickupPointMapper;
 import com.campus.groupbuy.mapper.ProductMapper;
 import com.campus.groupbuy.security.CurrentUser;
@@ -17,6 +18,7 @@ import com.campus.groupbuy.service.ActivityCacheService;
 import com.campus.groupbuy.service.ActivityService;
 import com.campus.groupbuy.service.SettleService;
 import com.campus.groupbuy.vo.ActivityVO;
+import com.campus.groupbuy.vo.ParticipantVO;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,7 @@ public class ActivityServiceImpl implements ActivityService {
     private static final long MAX_LIMIT_HOURS = 24;
 
     private final GroupActivityMapper activityMapper;
+    private final GroupOrderMapper orderMapper;
     private final PickupPointMapper pickupPointMapper;
     private final ProductMapper productMapper;
     private final ActivityCacheService activityCacheService;
@@ -149,6 +152,22 @@ public class ActivityServiceImpl implements ActivityService {
         }
         activityCacheService.evict(id);
         log.info("活动状态变更 activityId={} {} -> {}", id, activity.getStatus(), status);
+    }
+
+    @Override
+    public List<ParticipantVO> participants(Long id, int limit) {
+        List<ParticipantVO> list = orderMapper.selectParticipants(id, limit);
+        // 只露姓，不给别人看全名
+        list.forEach(p -> p.setName(maskName(p.getName())));
+        return list;
+    }
+
+    private String maskName(String name) {
+        if (name == null || name.isBlank()) {
+            return "邻居";
+        }
+        String trimmed = name.trim();
+        return trimmed.charAt(0) + "**";
     }
 
     @Override

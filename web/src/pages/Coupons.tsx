@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Button, Card, Col, Row, Table, Tabs, Tag, message } from 'antd'
+import { Button, Card, Col, Grid, Row, Table, Tabs, Tag, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { get, post } from '../api'
 import { fmtTime } from '../constants'
 import type { CouponVO, UserCouponVO } from '../types'
+
+const { useBreakpoint } = Grid
 
 const COUPON_STATUS: Record<number, { text: string; color: string }> = {
   0: { text: '未使用', color: 'green' },
@@ -12,6 +14,8 @@ const COUPON_STATUS: Record<number, { text: string; color: string }> = {
 }
 
 export default function Coupons() {
+  const screens = useBreakpoint()
+  const isMobile = !screens.md
   const [available, setAvailable] = useState<CouponVO[]>([])
   const [mine, setMine] = useState<UserCouponVO[]>([])
   const [tab, setTab] = useState('0')
@@ -136,6 +140,34 @@ export default function Coupons() {
   )
 
   function renderTable() {
+    if (isMobile) {
+      if (loading) return <div className="gp-mempty">加载中…</div>
+      if (mine.length === 0) return <div className="gp-mempty">这里还没有券</div>
+      return (
+        <div style={{ padding: '4px 0 8px' }}>
+          {mine.map((r) => {
+            const meta = r.expired ? COUPON_STATUS[2] : COUPON_STATUS[r.status] ?? COUPON_STATUS[0]
+            return (
+              <div className="gp-mcard" key={r.id}>
+                <div className="gp-mcard-head">
+                  <span className="gp-mcard-no">{r.name}</span>
+                  <Tag bordered={false} color={meta.color}>{meta.text}</Tag>
+                </div>
+                <div className="gp-mcard-body">
+                  <div className="gp-mcard-row">
+                    <span>面额 <b className="gp-mcard-price">-¥{r.amount}</b></span>
+                    <span>{r.threshold > 0 ? `满 ¥${r.threshold} 可用` : '无门槛'}</span>
+                  </div>
+                  <div className="gp-mcard-row">
+                    <span>有效期至 {fmtTime(r.endTime).slice(0, 10)}</span>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )
+    }
     return (
       <Table<UserCouponVO>
         rowKey="id"

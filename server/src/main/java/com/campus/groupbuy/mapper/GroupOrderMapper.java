@@ -3,6 +3,7 @@ package com.campus.groupbuy.mapper;
 import com.campus.groupbuy.dto.OrderQuery;
 import com.campus.groupbuy.entity.GroupOrder;
 import com.campus.groupbuy.vo.OrderVO;
+import com.campus.groupbuy.vo.ParticipantVO;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
@@ -47,6 +48,14 @@ public interface GroupOrderMapper {
     /** 已付款人数（成团目标达成情况的统计口径） */
     @Select("SELECT COUNT(*) FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2,3)")
     int countPaid(@Param("activityId") Long activityId);
+
+    /** 已参团成员（详情页头像墙用）：只取已付款的订单，最近的排在前面 */
+    @Select("SELECT u.real_name AS name, u.avatar AS avatar FROM group_order o "
+            + "JOIN sys_user u ON u.id = o.user_id "
+            + "WHERE o.activity_id = #{activityId} AND o.status IN (1,2,3) "
+            + "ORDER BY o.pay_time DESC, o.id DESC LIMIT #{limit}")
+    List<ParticipantVO> selectParticipants(@Param("activityId") Long activityId,
+                                           @Param("limit") int limit);
 
     /** 成团：该活动下所有已付款、还在拼团中的订单一次性转为待提货 */
     @Update("UPDATE group_order SET status = 2 WHERE activity_id = #{activityId} AND status = 1")

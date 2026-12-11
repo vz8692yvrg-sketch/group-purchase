@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Button, Tag, message, Alert, Row, Col, Progress, Select, Modal, Descriptions } from 'antd'
+import { Card, Button, Tag, message, Alert, Row, Col, Progress, Select } from 'antd'
 import {
   ArrowLeftOutlined, EnvironmentOutlined, TeamOutlined, ShoppingCartOutlined,
   MinusOutlined, PlusOutlined, FireFilled, ThunderboltFilled
@@ -7,8 +7,9 @@ import {
 import { useParams, useNavigate } from 'react-router-dom'
 import CoverImage, { coverUrlOf } from '../components/CoverImage'
 import Countdown from '../components/Countdown'
+import PayModal from '../components/PayModal'
 import { get, post } from '../api'
-import type { ActivityVO, UserCouponVO } from '../types'
+import type { ActivityVO, UserCouponVO, ParticipantVO } from '../types'
 
 interface StatusMeta {
   text: string
@@ -35,15 +36,25 @@ export default function ActivityDetail() {
   const [couponId, setCouponId] = useState<number | undefined>(undefined)
   // 下单后直接在当前页收款，不再把用户甩到「我的订单」里找单
   const [payOrder, setPayOrder] = useState<{ id: number; amount: number; qty: number } | null>(null)
-  const [paying, setPaying] = useState(false)
+  // 参团成员头像墙：谁在这个团里
+  const [members, setMembers] = useState<ParticipantVO[]>([])
 
   const load = async () => {
     const d = await get<ActivityVO>('/activities/' + id)
     setData(d)
   }
 
+  const loadMembers = async () => {
+    try {
+      setMembers(await get<ParticipantVO[]>('/activities/' + id + '/participants', { limit: 6 }))
+    } catch {
+      setMembers([])
+    }
+  }
+
   useEffect(() => {
     load()
+    loadMembers()
   }, [id])
 
   const originAmount = data ? Number((data.groupPrice * qty).toFixed(2)) : 0
@@ -80,29 +91,23 @@ export default function ActivityDetail() {
     }
   }
 
-  const payNow = async () => {
-    if (!payOrder) return
-    setPaying(true)
-    try {
-      const outTradeNo = 'WEB' + payOrder.id + '_' + Date.now()
-      const sign = await get<string>('/payments/sign', {
-        orderId: payOrder.id, outTradeNo, amount: payOrder.amount
-      })
-      await post<null>('/payments/callback', {
-        orderId: payOrder.id, outTradeNo, amount: payOrder.amount, sign
-      })
-      const fresh = await get<ActivityVO>('/activities/' + id)
-      setData(fresh)
-      const left = Math.max(0, (fresh.targetCount ?? 0) - (fresh.paidCount ?? 0))
-      message.success(
-        fresh.grouped === 1
-          ? '支付成功，本团已成团，凭核销码到自提点提货'
-          : `支付成功，已参团${left > 0 ? '，还差 ' + left + ' 人成团' : ''}`
-      )
-      setPayOrder(null)
-    } finally {
-      setPaying(false)
-    }
+  const onPaid = async () => {
+    const fresh = await get<ActivityVO>('/activities/' + id)
+    setData(fresh)
+    loadMembers()
+    const left = Math.max(0, (fresh.targetCount ?? 0) - (fresh.paidCount ?? 0))
+    message.success(
+      fresh.grouped === 1
+        ? '支付成功，本团已成团，凭核销码到自提点提货'
+        : `支付成功，已参团${left > 0 ? '，还差 ' + left + ' 人成团' : ''}`
+    )
+    setPayOrder(null)
+  }
+
+  const leavePayment = () => {
+    setPayOrder(null)
+    message.info('订单已保留，可在「我的订单」里继续支付')
+    navigate('/orders')
   }
 
   if (!data) {
@@ -212,6 +217,33 @@ export default function ActivityDetail() {
               <div className="gp-stock-warn"><ThunderboltFilled /> 只剩 {remain} 件，拼完即止</div>
             )}
 
+            {/* 参团头像墙：拼多多那种「谁已经在团里」的小条 */}
+            <div className="gp-join-box">
+              <div className="gp-join-avatars">
+                {members.slice(0, 5).map((m, i) => (
+                  m.avatar
+                    ? <img key={i} src={m.avatar} alt={m.name} className="gp-join-avatar" />
+                    : <span key={i} className="gp-join-avatar">{m.name.slice(0, 1)}</span>
+                ))}
+                {(data.paidCount ?? 0) > 5 && (
+                  <span className="gp-join-avatar gp-join-more">+{(data.paidCount ?? 0) - 5}</span>
+                )}
+                {members.length === 0 && <span className="gp-join-avatar gp-join-empty">?</span>}
+              </div>
+              <div className="gp-join-text">
+                {(data.paidCount ?? 0) > 0 ? (
+                  <>
+                    <b>{members[0]?.name ?? '邻居'}</b> 等 <b>{data.paidCount}</b> 人已参团
+                    {data.grouped === 1
+                      ? <span className="gp-join-hint">，本团已拼成</span>
+                      : <span className="gp-join-hint">，还差 {Math.max(0, data.targetCount - (data.paidCount ?? 0))} 人成团</span>}
+                  </>
+                ) : (
+                  <>这个团还没人，来当第一个参团的人</>
+                )}
+              </div>
+            </div>
+
             <div style={{ marginTop: 8 }}>
               <div className="gp-info-row">
                 <span className="gp-info-label"><TeamOutlined /> 成团目标</span>
@@ -317,39 +349,14 @@ export default function ActivityDetail() {
       </Row>
 
       {/* 收银台：下单后原地支付，不用再去订单列表找这一单 */}
-      <Modal
+      <PayModal
         open={payOrder !== null}
-        title="订单支付"
-        okText="确认支付（模拟）"
-        cancelText="稍后支付"
-        confirmLoading={paying}
-        onOk={payNow}
-        onCancel={() => {
-          setPayOrder(null)
-          message.info('订单已保留，可在「我的订单」里继续支付')
-          navigate('/orders')
-        }}
-        maskClosable={false}
-      >
-        {payOrder && (
-          <>
-            <Descriptions column={1} size="small" style={{ marginTop: 8 }}>
-              <Descriptions.Item label="商品">{data.productName}</Descriptions.Item>
-              <Descriptions.Item label="数量">{payOrder.qty} 件</Descriptions.Item>
-              <Descriptions.Item label="订单号">GP{String(payOrder.id).padStart(8, '0')}</Descriptions.Item>
-              <Descriptions.Item label="应付金额">
-                <b className="gp-amount">¥{payOrder.amount}</b>
-              </Descriptions.Item>
-            </Descriptions>
-            <Alert
-              style={{ marginTop: 6, borderRadius: 12 }}
-              type="warning"
-              showIcon
-              message={`付款后订单先进入「拼团中」，满 ${data.targetCount} 人成团才会转为「待提货」；到点没成团自动退款`}
-            />
-          </>
-        )}
-      </Modal>
+        order={payOrder}
+        productName={data.productName}
+        targetCount={data.targetCount}
+        onPaid={onPaid}
+        onClose={leavePayment}
+      />
     </div>
   )
 }

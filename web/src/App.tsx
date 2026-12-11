@@ -56,31 +56,31 @@ function Shell() {
           {isResident && (
             <NavLink to="/activities" className={navClass}>
               <ShopOutlined />
-              <span>团购活动</span>
+              <span className="gp-nav-label">团购活动</span>
             </NavLink>
           )}
           {isLeader && (
             <NavLink to="/leader" className={navClass}>
               <TeamOutlined />
-              <span>团长工作台</span>
+              <span className="gp-nav-label">团长工作台</span>
             </NavLink>
           )}
           {isResident && (
             <NavLink to="/coupons" className={navClass}>
               <GiftOutlined />
-              <span>优惠券</span>
+              <span className="gp-nav-label">优惠券</span>
             </NavLink>
           )}
           {isResident && (
             <NavLink to="/orders" className={navClass}>
               <ProfileOutlined />
-              <span>我的订单</span>
+              <span className="gp-nav-label">我的订单</span>
             </NavLink>
           )}
           {isAdmin && (
             <NavLink to="/admin" className={navClass}>
               <BarChartOutlined />
-              <span>后台管理</span>
+              <span className="gp-nav-label">后台管理</span>
             </NavLink>
           )}
         </nav>
@@ -99,7 +99,9 @@ function Shell() {
               {ROLE_LABEL[r]}
             </Tag>
           ))}
-          <Button type="text" icon={<LogoutOutlined />} onClick={logout}>退出</Button>
+          <Button className="gp-logout" type="text" icon={<LogoutOutlined />} onClick={logout}>
+            <span className="gp-logout-label">退出</span>
+          </Button>
         </div>
       </header>
 

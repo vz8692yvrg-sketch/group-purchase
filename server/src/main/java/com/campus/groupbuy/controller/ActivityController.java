@@ -6,6 +6,7 @@ import com.campus.groupbuy.dto.ActivityCreateRequest;
 import com.campus.groupbuy.dto.ActivityQuery;
 import com.campus.groupbuy.service.ActivityService;
 import com.campus.groupbuy.vo.ActivityVO;
+import com.campus.groupbuy.vo.ParticipantVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -22,6 +23,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 @Tag(name = "02 团购活动")
 @RestController
@@ -42,6 +45,14 @@ public class ActivityController {
     @GetMapping("/{id}")
     public Result<ActivityVO> detail(@PathVariable Long id) {
         return Result.ok(activityService.detail(id));
+    }
+
+    @Operation(summary = "已参团成员（头像墙，昵称已脱敏）")
+    @GetMapping("/{id}/participants")
+    public Result<List<ParticipantVO>> participants(@PathVariable Long id,
+                                                    @RequestParam(defaultValue = "6")
+                                                    @Min(1) @Max(20) Integer limit) {
+        return Result.ok(activityService.participants(id, limit));
     }
 
     @Operation(summary = "团长开团")
