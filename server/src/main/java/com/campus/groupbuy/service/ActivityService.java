@@ -15,5 +15,13 @@ public interface ActivityService {
 
     void changeStatus(Long id, Integer status);
 
+    /**
+     * 商品下架时统一收口：待开始的团直接取消，进行中的团——
+     * 已成团的正常收团（订单保持待提货，可继续核销），没成团的终止并逐单退款。
+     *
+     * @return 处理掉的活动场次
+     */
+    int offShelfByProduct(Long productId);
+
     void evictCache(Long id);
 }

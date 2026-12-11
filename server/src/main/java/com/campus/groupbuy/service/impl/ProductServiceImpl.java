@@ -8,6 +8,7 @@ import com.campus.groupbuy.dto.ProductQuery;
 import com.campus.groupbuy.entity.Product;
 import com.campus.groupbuy.mapper.GroupActivityMapper;
 import com.campus.groupbuy.mapper.ProductMapper;
+import com.campus.groupbuy.service.ActivityService;
 import com.campus.groupbuy.service.ProductService;
 import com.campus.groupbuy.vo.CategoryVO;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductMapper productMapper;
     private final GroupActivityMapper activityMapper;
+    private final ActivityService activityService;
 
     @Override
     public List<Product> listOnSale(String category, String keyword) {
@@ -94,6 +96,10 @@ public class ProductServiceImpl implements ProductService {
             throw new BizException(ResultCode.NOT_FOUND, "商品不存在");
         }
         productMapper.updateStatus(id, status);
+        if (status == 0) {
+            // 下架即停止接单：待开始的团取消，进行中的团按成团与否分别收团 / 退款
+            activityService.offShelfByProduct(id);
+        }
     }
 
     @Override

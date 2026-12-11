@@ -422,7 +422,11 @@ function ProductManage() {
   const toggle = async (row: ProductVO) => {
     const next = row.status === 1 ? 0 : 1
     await patch('/admin/products/' + row.id + '/status', { status: next })
-    message.success(next === 1 ? '已上架' : '已下架')
+    message.success(
+      next === 1
+        ? '已上架'
+        : '已下架：该商品相关团购已停止接单，未成团的场次已自动退款，已成团的继续提货'
+    )
     load()
   }
 
@@ -473,9 +477,17 @@ function ProductManage() {
         <Space size={4}>
           <Button type="link" size="small" onClick={() => setDetail(r)}>详情</Button>
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>编辑</Button>
-          <Button type="link" size="small" onClick={() => toggle(r)}>
-            {r.status === 1 ? '下架' : '上架'}
-          </Button>
+          {r.status === 1 ? (
+            <Popconfirm
+              title="下架这个商品？"
+              description="下架后立刻停止接单：进行中没成团的团自动退款，已成团的继续提货"
+              onConfirm={() => toggle(r)}
+            >
+              <Button type="link" size="small">下架</Button>
+            </Popconfirm>
+          ) : (
+            <Button type="link" size="small" onClick={() => toggle(r)}>上架</Button>
+          )}
           <Popconfirm title="确定删除这个商品？" description="已被团购使用的商品不能删除" onConfirm={() => remove(r)}>
             <Button type="link" size="small" danger icon={<DeleteOutlined />}>删除</Button>
           </Popconfirm>

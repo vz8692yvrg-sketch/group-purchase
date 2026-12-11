@@ -152,6 +152,42 @@ public class ActivityServiceImpl implements ActivityService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int offShelfByProduct(Long productId) {
+        List<GroupActivity> list = activityMapper.selectOngoingByProduct(productId);
+        if (list.isEmpty()) {
+            return 0;
+        }
+        SettleService settleService = settleServiceProvider.getObject();
+        int stopped = 0;
+        for (GroupActivity activity : list) {
+            if (activity.getStatus() != null && activity.getStatus() == 0) {
+                // 还没到开团时间：直接取消，这一场不会有人付过款
+                if (activityMapper.casStatus(activity.getId(), 0, 3) > 0) {
+                    activityCacheService.evict(activity.getId());
+                    stopped++;
+                    log.info("商品下架，取消待开始活动 activityId={} productId={}", activity.getId(), productId);
+                }
+                continue;
+            }
+            if (activity.getGrouped() != null && activity.getGrouped() == 1) {
+                // 已成团：正常收团，已付款订单留在待提货，团长照样能核销
+                if (settleService.finish(activity.getId())) {
+                    stopped++;
+                    log.info("商品下架，已成团场次收团 activityId={} productId={}", activity.getId(), productId);
+                }
+            } else {
+                // 没成团：终止并逐单原路退款，别让居民挂着等
+                if (settleService.failAndRefund(activity.getId(), "商品已下架，系统自动退款")) {
+                    stopped++;
+                    log.info("商品下架，未成团场次终止退款 activityId={} productId={}", activity.getId(), productId);
+                }
+            }
+        }
+        return stopped;
+    }
+
+    @Override
     public void evictCache(Long id) {
         activityCacheService.evict(id);
     }

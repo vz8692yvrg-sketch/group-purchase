@@ -9,10 +9,12 @@ import com.campus.groupbuy.dto.OrderQuery;
 import com.campus.groupbuy.entity.GroupActivity;
 import com.campus.groupbuy.entity.GroupOrder;
 import com.campus.groupbuy.entity.PickupPoint;
+import com.campus.groupbuy.entity.Product;
 import com.campus.groupbuy.entity.StockLog;
 import com.campus.groupbuy.mapper.GroupActivityMapper;
 import com.campus.groupbuy.mapper.GroupOrderMapper;
 import com.campus.groupbuy.mapper.PickupPointMapper;
+import com.campus.groupbuy.mapper.ProductMapper;
 import com.campus.groupbuy.mapper.StockLogMapper;
 import com.campus.groupbuy.mapper.UserCouponMapper;
 import com.campus.groupbuy.security.CurrentUser;
@@ -42,6 +44,7 @@ public class OrderServiceImpl implements OrderService {
     private final GroupActivityMapper activityMapper;
     private final GroupOrderMapper orderMapper;
     private final PickupPointMapper pickupPointMapper;
+    private final ProductMapper productMapper;
     private final StockLogMapper stockLogMapper;
     private final StockService stockService;
     private final RateLimitService rateLimitService;
@@ -241,6 +244,11 @@ public class OrderServiceImpl implements OrderService {
      */
     private void assertOnSale(GroupActivity activity) {
         LocalDateTime now = LocalDateTime.now();
+        // 商品被管理员下架：从下架那一刻起就不再接单，已下的单按活动状态各自处理
+        Product product = productMapper.selectById(activity.getProductId());
+        if (product == null || product.getStatus() == null || product.getStatus() != 1) {
+            throw new BizException(ResultCode.ILLEGAL_STATE, "商品已下架，本场团购已停止接单");
+        }
         if (activity.getStatus() != null && activity.getStatus() >= 2) {
             throw new BizException(ResultCode.ILLEGAL_STATE,
                     activity.getStatus() == 2 ? "活动已结束" : "活动已终止");

@@ -34,6 +34,10 @@ public interface GroupActivityMapper {
     @Select("SELECT * FROM group_activity WHERE status = #{status}")
     List<GroupActivity> selectByStatus(@Param("status") Integer status);
 
+    /** 某商品下还在卖（待开始 / 进行中）的活动：商品下架时统一收口 */
+    @Select("SELECT * FROM group_activity WHERE product_id = #{productId} AND status IN (0, 1) ORDER BY id")
+    List<GroupActivity> selectOngoingByProduct(@Param("productId") Long productId);
+
     /** 状态 CAS：只有当前状态符合预期才更新，避免并发重复结算 */
     @Update("UPDATE group_activity SET status = #{to}, version = version + 1 "
             + "WHERE id = #{id} AND status = #{from}")

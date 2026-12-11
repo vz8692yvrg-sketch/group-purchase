@@ -5,9 +5,11 @@ import com.campus.groupbuy.common.ResultCode;
 import com.campus.groupbuy.dto.CreateOrderRequest;
 import com.campus.groupbuy.entity.GroupActivity;
 import com.campus.groupbuy.entity.GroupOrder;
+import com.campus.groupbuy.entity.Product;
 import com.campus.groupbuy.mapper.GroupActivityMapper;
 import com.campus.groupbuy.mapper.GroupOrderMapper;
 import com.campus.groupbuy.mapper.PickupPointMapper;
+import com.campus.groupbuy.mapper.ProductMapper;
 import com.campus.groupbuy.mapper.StockLogMapper;
 import com.campus.groupbuy.service.impl.OrderServiceImpl;
 import org.junit.jupiter.api.AfterEach;
@@ -30,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,6 +44,7 @@ class OrderServiceImplTest {
     @Mock private GroupActivityMapper activityMapper;
     @Mock private GroupOrderMapper orderMapper;
     @Mock private PickupPointMapper pickupPointMapper;
+    @Mock private ProductMapper productMapper;
     @Mock private StockLogMapper stockLogMapper;
     @Mock private StockService stockService;
     @Mock private RateLimitService rateLimitService;
@@ -63,6 +67,7 @@ class OrderServiceImplTest {
 
         activity = new GroupActivity();
         activity.setId(1L);
+        activity.setProductId(9L);
         activity.setStatus(1);
         activity.setStock(100);
         activity.setSold(0);
@@ -70,6 +75,11 @@ class OrderServiceImplTest {
         activity.setGroupPrice(new BigDecimal("9.90"));
         activity.setStartTime(LocalDateTime.now().minusDays(1));
         activity.setEndTime(LocalDateTime.now().plusDays(1));
+
+        Product product = new Product();
+        product.setId(9L);
+        product.setStatus(1);
+        lenient().when(productMapper.selectById(anyLong())).thenReturn(product);
     }
 
     @AfterEach
