@@ -85,7 +85,6 @@ CREATE TABLE group_activity (
     stock           INT           NOT NULL COMMENT '总库存',
     sold            INT           NOT NULL DEFAULT 0 COMMENT '已售/已占用',
     status          TINYINT       NOT NULL DEFAULT 0 COMMENT '0待开始 1进行中 2已结束 3已终止',
-    grouped         TINYINT       NOT NULL DEFAULT 0 COMMENT '1 已成团（已付款人数达到成团目标）',
     version         INT           NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

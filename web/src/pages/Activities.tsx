@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import CoverImage, { coverUrlOf } from '../components/CoverImage'
 import Countdown from '../components/Countdown'
 import { get } from '../api'
-import type { ActivityQuery, ActivityVO, CategoryVO, NoticeVO, PageResult } from '../types'
+import type { ActivityQuery, ActivityVO, CategoryVO, NoticeVO, PageResult, PickupPointOption } from '../types'
 
 interface StatusMeta {
   text: string
@@ -28,11 +28,13 @@ export default function Activities() {
   const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState<ActivityQuery>({ pageNum: 1, pageSize: 8, keyword: '', status: undefined })
   const [categories, setCategories] = useState<CategoryVO[]>([])
+  const [points, setPoints] = useState<PickupPointOption[]>([])
   const [notices, setNotices] = useState<NoticeVO[]>([])
   const [noticeOpen, setNoticeOpen] = useState(false)
 
   useEffect(() => {
     get<CategoryVO[]>('/products/categories').then(setCategories).catch(() => setCategories([]))
+    get<PickupPointOption[]>('/activities/pickup-points').then(setPoints).catch(() => setPoints([]))
     get<NoticeVO[]>('/notices', { limit: 5 }).then(setNotices).catch(() => setNotices([]))
   }, [])
 
@@ -50,6 +52,9 @@ export default function Activities() {
   useEffect(() => {
     load(query)
   }, [query])
+
+  // 当前选中的自提点，用于列表头提示与「看全部」快捷清空
+  const selectedPoint = points.find((p) => p.id === query.pickupPointId)
 
   return (
     <div>
@@ -71,8 +76,20 @@ export default function Activities() {
             allowClear
             size="large"
             style={{ width: 140 }}
+            value={query.status}
             options={Object.entries(STATUS).map(([k, v]) => ({ value: Number(k), label: v.text }))}
             onChange={(v) => setQuery({ ...query, pageNum: 1, status: v })}
+          />
+          <Select<number>
+            placeholder="全部自提点"
+            allowClear
+            size="large"
+            className="gp-hero-point"
+            value={query.pickupPointId}
+            /* 弹层按内容宽度展开，别把「（N 场）」截成省略号 */
+            popupMatchSelectWidth={false}
+            options={points.map((p) => ({ value: p.id, label: `${p.name}（${p.activityCount} 场）` }))}
+            onChange={(v) => setQuery({ ...query, pageNum: 1, pickupPointId: v })}
           />
         </div>
       </section>
@@ -112,7 +129,11 @@ export default function Activities() {
       <div className="gp-section-head">
         <div>
           <div className="gp-section-title"><AppstoreOutlined style={{ color: '#ff6b35', marginRight: 8 }} />在拼团购</div>
-          <div className="gp-section-desc">倒计时结束即截单，售完即止</div>
+          <div className="gp-section-desc">
+            {selectedPoint
+              ? <>只看「{selectedPoint.name}」的团购，<a onClick={() => setQuery({ ...query, pageNum: 1, pickupPointId: undefined })}>看全部自提点</a></>
+              : '倒计时结束即截单，售完即止'}
+          </div>
         </div>
         <span className="gp-section-desc">共 {total} 场</span>
       </div>
@@ -169,7 +190,7 @@ export default function Activities() {
                       <Progress percent={percent} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
                       <div className="gp-card-foot">
                         <span className="gp-activity-meta">
-                          <TeamOutlined /> 目标 {r.targetCount} 人 · 剩 {Math.max(0, r.stock - r.sold)} 件
+                          <TeamOutlined /> 限量 {r.stock} 件 · 剩 {Math.max(0, r.stock - r.sold)} 件
                         </span>
                         <Button
                           type="primary"

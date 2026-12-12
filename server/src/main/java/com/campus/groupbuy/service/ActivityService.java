@@ -14,6 +14,9 @@ public interface ActivityService {
 
     ActivityVO detail(Long id);
 
+    /** 有活动的自提点清单（居民端按自提点筛选用） */
+    List<com.campus.groupbuy.vo.PickupPointOptionVO> pointOptions();
+
     /** 已参团成员（脱敏昵称 + 头像），详情页「谁在这个团里」用 */
     List<ParticipantVO> participants(Long id, int limit);
 

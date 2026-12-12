@@ -58,8 +58,8 @@ public class SettleService {
 
     /**
      * 到点正常收团：活动置为已结束，关闭未支付订单并回补其占用的库存。
-     * 已成团的场次：已付款订单保持「待提货」，团长随时可以核销；
-     * 没成团的场次：已付款订单逐单原路退款（拼团失败），避免用户一直挂着等提货。
+     * 已付款订单早已在支付成功时转成「待提货」，团长随时可以核销，
+     * 所以收团只负责关掉没付钱的占位单，不动已付款订单。
      *
      * @return true 表示本次调用完成了 1→2 的状态变更；false 表示状态已被其他线程变更
      */
@@ -80,28 +80,9 @@ public class SettleService {
             activityMapper.releaseStock(activityId, unpaidQty);
         }
 
-        // 没达到成团人数：拼团失败，已付款订单全部退款
-        boolean grouped = activity.getGrouped() != null && activity.getGrouped() == 1;
-        int refunded = 0;
-        if (!grouped) {
-            for (GroupOrder order : orderMapper.selectRefundable(activityId)) {
-                if (order.getStatus() != null && order.getStatus() == 1) {
-                    RefundRecord refund = new RefundRecord();
-                    refund.setOrderId(order.getId());
-                    refund.setActivityId(activityId);
-                    refund.setAmount(order.getAmount());
-                    refund.setStatus(1);
-                    refund.setReason("到点未成团，系统原路退款");
-                    refundRecordMapper.insert(refund);
-                    orderMapper.casStatus(order.getId(), 1, 5);
-                    refunded++;
-                }
-            }
-        }
-
         activityService.evictCache(activityId);
-        log.info("活动到点收团 activityId={} 已成团={} 关闭未支付订单={} 回补库存={} 未成团退款={}",
-                activityId, grouped, closed, unpaidQty, refunded);
+        log.info("活动到点收团 activityId={} 关闭未支付订单={} 回补库存={}",
+                activityId, closed, unpaidQty);
         return true;
     }
 

@@ -69,7 +69,6 @@ class PaymentServiceImplTest {
         activity.setId(2L);
         activity.setStatus(status);
         activity.setTargetCount(5);
-        activity.setGrouped(0);
         activity.setStartTime(LocalDateTime.now().minusHours(1));
         activity.setEndTime(LocalDateTime.now().plusHours(2));
         return activity;
@@ -140,42 +139,10 @@ class PaymentServiceImplTest {
     }
 
     @Test
-    @DisplayName("付款成功但还没凑满成团人数：订单停在拼团中，不计提佣金")
-    void callbackKeepsGrouping() {
+    @DisplayName("付款成功即转待提货，并按活动计提佣金")
+    void callbackPromotesToReady() {
         when(orderMapper.selectById(1L)).thenReturn(order());
         when(activityMapper.selectById(2L)).thenReturn(activity(1));
-        when(paymentRecordMapper.insert(any())).thenReturn(1);
-        when(orderMapper.markPaid(1L)).thenReturn(1);
-        when(orderMapper.countPaid(2L)).thenReturn(2);
-        String sign = paymentService.sign(1L, "PAY00000001", "9.90");
-        paymentService.callback(req(sign));
-        verify(orderMapper, never()).casStatus(anyLong(), any(), any());
-        verify(orderMapper, never()).promotePaidToReady(anyLong());
-        verify(commissionService, never()).issueForActivity(anyLong());
-    }
-
-    @Test
-    @DisplayName("付款后人数达到目标：活动标记成团，已付款订单整体转待提货")
-    void callbackFormsGroup() {
-        when(orderMapper.selectById(1L)).thenReturn(order());
-        when(activityMapper.selectById(2L)).thenReturn(activity(1));
-        when(paymentRecordMapper.insert(any())).thenReturn(1);
-        when(orderMapper.markPaid(1L)).thenReturn(1);
-        when(orderMapper.countPaid(2L)).thenReturn(5);
-        String sign = paymentService.sign(1L, "PAY00000001", "9.90");
-        paymentService.callback(req(sign));
-        verify(activityMapper).markGrouped(2L);
-        verify(orderMapper).promotePaidToReady(2L);
-        verify(commissionService).issueForActivity(2L);
-    }
-
-    @Test
-    @DisplayName("已成团的活动再付款：直接进入待提货并计提佣金")
-    void payAfterGrouped() {
-        GroupActivity grouped = activity(1);
-        grouped.setGrouped(1);
-        when(orderMapper.selectById(1L)).thenReturn(order());
-        when(activityMapper.selectById(2L)).thenReturn(grouped);
         when(paymentRecordMapper.insert(any())).thenReturn(1);
         when(orderMapper.markPaid(1L)).thenReturn(1);
         String sign = paymentService.sign(1L, "PAY00000001", "9.90");

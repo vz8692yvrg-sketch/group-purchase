@@ -95,11 +95,11 @@ export default function ActivityDetail() {
     const fresh = await get<ActivityVO>('/activities/' + id)
     setData(fresh)
     loadMembers()
-    const left = Math.max(0, (fresh.targetCount ?? 0) - (fresh.paidCount ?? 0))
+    const left = Math.max(0, (fresh.stock ?? 0) - (fresh.sold ?? 0))
     message.success(
-      fresh.grouped === 1
-        ? '支付成功，本团已成团，凭核销码到自提点提货'
-        : `支付成功，已参团${left > 0 ? '，还差 ' + left + ' 人成团' : ''}`
+      left > 0
+        ? '支付成功，凭核销码到自提点提货，本场还剩 ' + left + ' 件可抢'
+        : '支付成功，凭核销码到自提点提货，本场已售罄'
     )
     setPayOrder(null)
   }
@@ -115,7 +115,7 @@ export default function ActivityDetail() {
   }
 
   const meta = data.status === 1
-    ? (data.grouped === 1 ? { text: '已成团', color: 'green' } : { text: '拼团中', color: 'gold' })
+    ? { text: '限时抢购中', color: 'gold' }
     : (STATUS[data.status] ?? STATUS[0])
   const percent = Math.min(100, Math.round((data.sold / Math.max(data.stock, 1)) * 100))
   const remain = Math.max(0, data.stock - data.sold)
@@ -165,11 +165,11 @@ export default function ActivityDetail() {
             </div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">3</span>
-              <span>成团：满 {data.targetCount} 人付款才成团，成团后凭核销码到自提点取货</span>
+              <span>自提：付款后即转待提货，凭核销码到 {data.pickupPointName || '自提点'} 取货，不用凑人数</span>
             </div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">4</span>
-              <span>退款：到点还没凑满 {data.targetCount} 人，已付的钱原路退回</span>
+              <span>取消：只有团长或管理员提前终止本场，已付款的钱才原路退回</span>
             </div>
           </div>
         </Col>
@@ -233,10 +233,10 @@ export default function ActivityDetail() {
               <div className="gp-join-text">
                 {(data.paidCount ?? 0) > 0 ? (
                   <>
-                    <b>{members[0]?.name ?? '邻居'}</b> 等 <b>{data.paidCount}</b> 人已参团
-                    {data.grouped === 1
-                      ? <span className="gp-join-hint">，本团已拼成</span>
-                      : <span className="gp-join-hint">，还差 {Math.max(0, data.targetCount - (data.paidCount ?? 0))} 人成团</span>}
+                    <b>{members[0]?.name ?? '邻居'}</b> 等 <b>{data.paidCount}</b> 人已下单
+                    <span className="gp-join-hint">
+                      {remain > 0 ? `，还剩 ${remain} 件可抢` : '，本场已售罄'}
+                    </span>
                   </>
                 ) : (
                   <>这个团还没人，来当第一个参团的人</>
@@ -246,13 +246,11 @@ export default function ActivityDetail() {
 
             <div style={{ marginTop: 8 }}>
               <div className="gp-info-row">
-                <span className="gp-info-label"><TeamOutlined /> 成团目标</span>
+                <span className="gp-info-label"><TeamOutlined /> 限量库存</span>
                 <span className="gp-info-value">
-                  {data.targetCount} 人
+                  {data.stock} 件
                   <span className="gp-section-desc">
-                    {data.grouped === 1
-                      ? `（已成团，${data.paidCount ?? 0} 人付款）`
-                      : `（已参团 ${data.paidCount ?? 0} 人，还差 ${Math.max(0, data.targetCount - (data.paidCount ?? 0))} 人）`}
+                    （已抢 {data.sold ?? 0} 件，剩 {remain} 件）
                   </span>
                 </span>
               </div>
@@ -328,7 +326,7 @@ export default function ActivityDetail() {
                 >
                   立即参团
                 </Button>
-                <span className="gp-section-desc">付款后先算拼团中，满 {data.targetCount} 人成团才可提货；到点没成团自动退款</span>
+                <span className="gp-section-desc">付款成功即转待提货，凭核销码随时取；库存抢完或到点即停止接单</span>
               </div>
             ) : (
               <Alert
@@ -353,7 +351,6 @@ export default function ActivityDetail() {
         open={payOrder !== null}
         order={payOrder}
         productName={data.productName}
-        targetCount={data.targetCount}
         onPaid={onPaid}
         onClose={leavePayment}
       />

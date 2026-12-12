@@ -6,10 +6,10 @@
     <sql id="voColumns">
         a.id, a.product_id, p.name AS product_name,
         COALESCE(a.cover_img, p.cover_img) AS cover_img, p.origin_price, p.category,
-        a.group_price, a.target_count, a.limit_per_user, a.stock, a.sold, a.status, a.grouped,
+        a.group_price, a.target_count, a.limit_per_user, a.stock, a.sold, a.status,
         (SELECT COUNT(*) FROM group_order o
           WHERE o.activity_id = a.id AND o.status IN (1, 2, 3)) AS paid_count,
-        a.start_time, a.end_time, pp.name AS pickup_point_name,
+        a.start_time, a.end_time, a.pickup_point_id, pp.name AS pickup_point_name,
         pp.leader_user_id AS leader_id, lu.real_name AS leader_name
     </sql>
 
@@ -35,6 +35,9 @@
             </if>
             <if test="q.leaderId != null">
                 AND pp.leader_user_id = #{q.leaderId}
+            </if>
+            <if test="q.pickupPointId != null">
+                AND a.pickup_point_id = #{q.pickupPointId}
             </if>
             <if test="q.keyword != null and q.keyword != ''">
                 AND (p.name LIKE CONCAT('%', #{q.keyword}, '%')

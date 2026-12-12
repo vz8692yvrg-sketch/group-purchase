@@ -216,6 +216,11 @@ body {
   flex: 0 0 auto;
 }
 
+/* 自提点筛选：桌面 220，标签里带场次数 */
+.gp-hero-actions .gp-hero-point {
+  width: 220px;
+}
+
 .gp-hero-actions .ant-select .ant-select-selector {
   border: none !important;
   border-radius: 12px !important;
@@ -1270,7 +1275,9 @@ body {
   .gp-hero-subtitle { font-size: 13.5px; line-height: 1.7; }
   .gp-hero-actions { margin-top: 16px; gap: 10px; }
   .gp-hero-actions .ant-input-search { width: 100%; }
-  .gp-hero-actions .ant-select { width: 100%; }
+  /* 状态 / 自提点两个下拉各自占一行，选中值（含场次数）能完整显示 */
+  .gp-hero-actions .ant-select,
+  .gp-hero-actions .gp-hero-point { width: 100% !important; }
 
   .gp-notice-bar { margin: 12px 0 0; padding: 10px 12px; gap: 8px; }
   .gp-notice-text { font-size: 13px; }
@@ -1301,10 +1308,31 @@ body {
   .gp-page-card, .gp-table-card, .gp-tabs-card { border-radius: 16px; }
   .gp-table-card .ant-card-body { padding: 2px 12px 12px; }
   .gp-tabs-card .ant-tabs-nav { padding: 4px 12px 0; }
-  .gp-tabs-card .ant-tabs-tab { font-size: 13.5px; padding: 10px 0; }
+  .gp-tabs-card .ant-tabs-tab { font-size: 13.5px; padding: 10px 0 !important; }
+  /* 四个以上标签在 390 宽里要能全显示：去掉标签内图标、压缩字号与间距，兜底允许横向滑动 */
+  .gp-tabs-card .ant-tabs-tab .anticon { display: none; }
+  .gp-tabs-card .ant-tabs-nav .ant-tabs-tab,
+  .gp-tabs-card .ant-tabs-nav .ant-tabs-tab * { font-size: 12px !important; letter-spacing: -0.3px; white-space: nowrap; }
+  .gp-tabs-card .ant-tabs-tab + .ant-tabs-tab { margin-left: 10px !important; }
+  .gp-tabs-card .ant-tabs-nav-wrap { overflow-x: auto; overflow-y: hidden; }
+  .gp-tabs-card .ant-tabs-nav-list { transform: none !important; }
+  .gp-tabs-card .ant-tabs-nav-operations { display: none !important; }
+  /* 表格在窄屏必须横滑时，给一条看得见的细滚动条，别让人以为内容被截断 */
+  .gp-tabs-card .ant-table-content { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+  .gp-tabs-card .ant-table-content::-webkit-scrollbar { height: 5px; }
+  .gp-tabs-card .ant-table-content::-webkit-scrollbar-thumb { background: #ffd0c2; border-radius: 3px; }
+  /* 排行表不分页、列少，直接按屏宽摊开，别横向截断 */
+  .gp-rank-table .ant-table table { width: 100% !important; table-layout: fixed; }
+  .gp-rank-table .ant-table-cell { white-space: normal !important; word-break: break-all; }
+  .gp-table-card .ant-table table, .gp-tabs-card .ant-table table { min-width: 0 !important; }
+  .gp-table-card .ant-table-thead > tr > th,
+  .gp-table-card .ant-table-tbody > tr > td,
+  .gp-tabs-card .ant-table-thead > tr > th,
+  .gp-tabs-card .ant-table-tbody > tr > td { padding: 8px 6px !important; font-size: 12.5px; }
 
   /* ---- 活动详情 ---- */
-  .gp-detail-visual { border-radius: 16px; }
+  .gp-detail-visual { border-radius: 16px; min-height: 0; }
+  .gp-detail-img { aspect-ratio: 16 / 10; }
   .gp-detail-price { font-size: 30px; }
   .gp-detail-caption { padding: 14px 16px; }
   .gp-buy-bar { gap: 10px; }
@@ -1319,6 +1347,19 @@ body {
   /* ---- 弹窗 / 抽屉 ---- */
   .ant-modal { max-width: calc(100vw - 20px); margin: 8px auto; }
   .ant-drawer-content-wrapper { max-width: 100vw; }
+
+  /* ---- 统计卡：窄屏里金额不能撑破卡片 ---- */
+  .gp-stat-card {
+    padding: 14px 12px 12px;
+    min-height: 92px;
+    border-radius: 16px;
+  }
+  .gp-stat-card::after { width: 96px; height: 96px; right: -34px; bottom: -46px; }
+  .gp-stat-label { font-size: 11.5px; }
+  .gp-stat-value { margin-top: 6px; font-size: 20px; letter-spacing: -0.5px; }
+  .gp-stat-value.size-md { font-size: 15.5px; letter-spacing: -0.6px; }
+  .gp-stat-value.size-sm { font-size: 13px; letter-spacing: -0.8px; }
+  .gp-stat-extra { font-size: 10.5px; line-height: 1.35; }
 
   /* ---- 卡片式列表（订单 / 我的券） ---- */
   .gp-mcard {

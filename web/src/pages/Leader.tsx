@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, Table, Button, Form, Input, InputNumber, Select, DatePicker, Tag, message, Modal, Tabs, Progress, Row, Col, Drawer, Space, Statistic, Popconfirm, Descriptions, Radio, Spin } from 'antd'
+import { Card, Table, Button, Form, Input, InputNumber, Select, DatePicker, Tag, message, Modal, Tabs, Progress, Row, Col, Drawer, Space, Statistic, Popconfirm, Descriptions, Radio, Spin, Grid, Pagination } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { CopyOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -39,6 +39,9 @@ export function ProductCell({ row, onClick }: { row: ActivityVO; onClick?: () =>
 }
 
 export default function Leader() {
+  const screens = Grid.useBreakpoint()
+  // 手机上把表格换成卡片，避免列被切一半
+  const isMobile = !screens.md
   const [products, setProducts] = useState<ProductVO[]>([])
   // mine：当前团长的全部活动，用于顶部概览和「参团居民」的活动筛选项
   const [mine, setMine] = useState<ActivityVO[]>([])
@@ -265,11 +268,11 @@ export default function Leader() {
       render: (_: unknown, r: ActivityVO) => <span className="gp-amount">¥{r.groupPrice}</span>
     },
     {
-      title: '成团进度', width: 170,
+      title: '售卖进度', width: 170,
       render: (_: unknown, r: ActivityVO) => (
         <>
-          <Progress percent={Math.min(100, Math.round(((r.paidCount ?? 0) / Math.max(r.targetCount, 1)) * 100))} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
-          <span className="gp-section-desc">已参团 {r.paidCount ?? 0} / 目标 {r.targetCount} 人{r.grouped === 1 ? '（已成团）' : ''}</span>
+          <Progress percent={Math.min(100, Math.round(((r.sold ?? 0) / Math.max(r.stock, 1)) * 100))} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
+          <span className="gp-section-desc">已售 {r.sold ?? 0} / 限量 {r.stock} 件</span>
         </>
       )
     },
@@ -409,18 +412,87 @@ export default function Leader() {
                     />
                     <span className="gp-section-desc">共 {actTotal} 场</span>
                   </div>
-                  <Table<ActivityVO>
-                    rowKey="id"
-                    loading={actLoading}
-                    columns={actColumns}
-                    dataSource={rows}
-                    scroll={{ x: 980 }}
-                    pagination={{
-                      current: actQuery.pageNum, pageSize: actQuery.pageSize, total: actTotal,
-                      showTotal: (t: number) => `共 ${t} 条`,
-                      onChange: (p, s) => setActQuery({ pageNum: p, pageSize: s, status: actQuery.status })
-                    }}
-                  />
+                  {isMobile ? (
+                    <div>
+                      {rows.map((r) => {
+                        const meta = ACTIVITY_STATUS[r.status] ?? ACTIVITY_STATUS[0]
+                        return (
+                          <div className="gp-mcard" key={r.id}>
+                            <div className="gp-mcard-head">
+                              <span className="gp-mcard-no">{fmtTime(r.startTime)} 开团</span>
+                              <Tag color={meta.color} bordered={false}>{meta.text}</Tag>
+                            </div>
+                            <div className="gp-mcard-body">
+                              <div className="gp-mcard-title" onClick={() => openProduct(r.productId)}>{r.productName}</div>
+                              <div className="gp-mcard-row">
+                                <span>团购价 <b className="gp-mcard-price">¥{r.groupPrice}</b></span>
+                                <span>已售 {r.sold ?? 0} / 限量 {r.stock} 件</span>
+                              </div>
+                              <Progress
+                                percent={Math.min(100, Math.round(((r.sold ?? 0) / Math.max(r.stock, 1)) * 100))}
+                                showInfo={false}
+                                size="small"
+                                strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }}
+                              />
+                              <div className="gp-mcard-row">
+                                {r.status === 1
+                                  ? <Countdown target={r.endTime} prefix="距截止剩" />
+                                  : <span>截止 {fmtTime(r.endTime)}</span>}
+                              </div>
+                            </div>
+                            <div className="gp-mcard-foot">
+                              <Button
+                                size="small"
+                                onClick={() => {
+                                  setOrdQuery({ pageNum: 1, pageSize: 8, activityId: r.id })
+                                  setTab('orders')
+                                }}
+                              >
+                                参团居民
+                              </Button>
+                              <Button size="small" type="primary" ghost onClick={() => openSorting(r)}>分拣单</Button>
+                              {r.status === 0 && (
+                                <Popconfirm title="取消这场待开始的团购？" onConfirm={() => endActivity(r)}>
+                                  <Button size="small" danger>取消</Button>
+                                </Popconfirm>
+                              )}
+                              {r.status === 1 && (
+                                <Popconfirm
+                                  title="提前终止这场团购？"
+                                  description="已支付订单将逐单自动退款，未支付订单关闭"
+                                  onConfirm={() => endActivity(r)}
+                                >
+                                  <Button size="small" danger>提前终止</Button>
+                                </Popconfirm>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                      <div className="gp-mpager">
+                        <Pagination
+                          simple
+                          current={actQuery.pageNum}
+                          pageSize={actQuery.pageSize}
+                          total={actTotal}
+                          onChange={(p, s) => setActQuery({ pageNum: p, pageSize: s, status: actQuery.status })}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <Table<ActivityVO>
+                      rowKey="id"
+                      loading={actLoading}
+                      columns={actColumns}
+                      dataSource={rows}
+                      scroll={{ x: 980 }}
+                      pagination={{
+                        current: actQuery.pageNum, pageSize: actQuery.pageSize, total: actTotal,
+                        showTotal: (t: number) => `共 ${t} 条`,
+                        onChange: (p, s) => setActQuery({ pageNum: p, pageSize: s, status: actQuery.status })
+                      }}
+                    />
+                  )}
                 </>
               )
             },
@@ -450,18 +522,60 @@ export default function Leader() {
                     />
                     <span className="gp-section-desc">共 {ordTotal} 单</span>
                   </div>
-                  <Table<OrderVO>
-                    rowKey="id"
-                    loading={ordLoading}
-                    columns={ordColumns}
-                    dataSource={orders}
-                    scroll={{ x: 1020 }}
-                    pagination={{
-                      current: ordQuery.pageNum, pageSize: ordQuery.pageSize, total: ordTotal,
-                      showTotal: (t: number) => `共 ${t} 条`,
-                      onChange: (p, s) => setOrdQuery({ ...ordQuery, pageNum: p, pageSize: s })
-                    }}
-                  />
+                  {isMobile ? (
+                    <div>
+                      {orders.map((r) => {
+                        const meta = ORDER_STATUS[r.status] ?? ORDER_STATUS[0]
+                        return (
+                          <div className="gp-mcard" key={r.id}>
+                            <div className="gp-mcard-head">
+                              <span className="gp-mcard-no">GP{String(r.orderNo ?? r.id).replace(/^GP/, '')}</span>
+                              <Tag color={meta.color} bordered={false}>{meta.text}</Tag>
+                            </div>
+                            <div className="gp-mcard-body">
+                              <div className="gp-mcard-title">{r.productName} × {r.quantity}</div>
+                              <div className="gp-mcard-row">
+                                <span>{r.userName || '居民'}</span>
+                                <span>金额 <b className="gp-mcard-price">¥{r.amount}</b></span>
+                              </div>
+                              {r.verifyCode && (
+                                <div className="gp-mcard-row">
+                                  <span>核销码 <b className="gp-verify-code">{r.verifyCode}</b></span>
+                                </div>
+                              )}
+                            </div>
+                            <div className="gp-mcard-foot">
+                              {r.status === 2 && (
+                                <Button size="small" type="primary" onClick={() => setVerifying(r)}>核销</Button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                      <div className="gp-mpager">
+                        <Pagination
+                          simple
+                          current={ordQuery.pageNum}
+                          pageSize={ordQuery.pageSize}
+                          total={ordTotal}
+                          onChange={(p, s) => setOrdQuery({ ...ordQuery, pageNum: p, pageSize: s })}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <Table<OrderVO>
+                      rowKey="id"
+                      loading={ordLoading}
+                      columns={ordColumns}
+                      dataSource={orders}
+                      scroll={{ x: 1020 }}
+                      pagination={{
+                        current: ordQuery.pageNum, pageSize: ordQuery.pageSize, total: ordTotal,
+                        showTotal: (t: number) => `共 ${t} 条`,
+                        onChange: (p, s) => setOrdQuery({ ...ordQuery, pageNum: p, pageSize: s })
+                      }}
+                    />
+                  )}
                 </>
               )
             },
@@ -583,7 +697,12 @@ export default function Leader() {
                   >
                     <InputNumber size="large" min={0.01} precision={2} style={{ width: '100%' }} addonBefore="¥" />
                   </Form.Item>
-                  <Form.Item name="targetCount" label="成团目标（人）" rules={[{ required: true }]}>
+                  <Form.Item
+                    name="targetCount"
+                    label="参考人数（不影响下单）"
+                    extra="只作为热度参考展示，居民付款后即可提货，不用凑满人数"
+                    rules={[{ required: true }]}
+                  >
                     <InputNumber size="large" min={2} max={100} style={{ width: '100%' }} />
                   </Form.Item>
                   <Form.Item name="limitPerUser" label="每人限购" rules={[{ required: true }]}>
@@ -615,7 +734,7 @@ export default function Leader() {
                   <div className="gp-buy-bar" style={{ marginTop: 4 }}>
                     <b>限时开团说明</b>
                     <span className="gp-section-desc">
-                      开团时间一到就进入「进行中」，居民全程可参团；付款后先记「拼团中」，凑满成团目标才转「待提货」，到点没成团系统原路退款。
+                      开团时间一到就进入「进行中」，截止前都能下单；库存抢完立刻停止接单，付款成功即转「待提货」，到点没付款的订单自动作废。
                     </span>
                   </div>
                   <Button type="primary" size="large" htmlType="submit" style={{ marginTop: 16 }}>
@@ -697,7 +816,7 @@ export default function Leader() {
                     <b>佣金规则</b>
                     <span className="gp-section-desc">
                       按自提点设定的比例（默认 5%，即 pickup_point.commission_rate）对订单实付金额计提；
-                      凑满成团目标后生成「待结算」，核销提货后转「已结算」；到点没成团自动退款，不计佣。
+                      付款成功即生成「待结算」，核销提货后转「已结算」；订单退款则不计佣。
                     </span>
                   </div>
                 </>

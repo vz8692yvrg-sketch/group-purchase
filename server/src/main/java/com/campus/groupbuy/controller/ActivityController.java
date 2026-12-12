@@ -7,6 +7,7 @@ import com.campus.groupbuy.dto.ActivityQuery;
 import com.campus.groupbuy.service.ActivityService;
 import com.campus.groupbuy.vo.ActivityVO;
 import com.campus.groupbuy.vo.ParticipantVO;
+import com.campus.groupbuy.vo.PickupPointOptionVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -39,6 +40,12 @@ public class ActivityController {
     @GetMapping
     public Result<PageResult<ActivityVO>> page(ActivityQuery query) {
         return Result.ok(activityService.page(query));
+    }
+
+    @Operation(summary = "有活动的自提点清单（居民端筛选用）")
+    @GetMapping("/pickup-points")
+    public Result<List<PickupPointOptionVO>> pointOptions() {
+        return Result.ok(activityService.pointOptions());
     }
 
     @Operation(summary = "活动详情（走缓存）")

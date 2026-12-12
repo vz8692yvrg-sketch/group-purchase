@@ -165,9 +165,7 @@ export interface ActivityVO {
   sold: number
   /** 活动状态：0 待开始 / 1 进行中 / 2 已结束 / 3 已终止 */
   status: number
-  /** 1 已成团：已付款人数达到成团目标，订单可提货 */
-  grouped?: number
-  /** 已付款人数（成团进度用） */
+  /** 已支付订单数，用于展示「谁在这个团里」，不构成成团门槛 */
   paidCount?: number
   pickupPointId?: number
   pickupPointName: string
@@ -189,6 +187,15 @@ export interface ActivityQuery {
   /** scope=mine：只查当前登录团长自己发起的活动 */
   scope?: string
   leaderId?: number
+  /** 只看某个自提点开的团 */
+  pickupPointId?: number
+}
+
+/** 居民端筛选下拉用的自提点选项 */
+export interface PickupPointOption {
+  id: number
+  name: string
+  activityCount: number
 }
 
 /** 团长 / 管理员订单列表的查询条件 */

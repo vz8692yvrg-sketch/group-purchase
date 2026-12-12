@@ -155,6 +155,11 @@ public class ActivityServiceImpl implements ActivityService {
     }
 
     @Override
+    public List<com.campus.groupbuy.vo.PickupPointOptionVO> pointOptions() {
+        return activityMapper.selectPointOptions();
+    }
+
+    @Override
     public List<ParticipantVO> participants(Long id, int limit) {
         List<ParticipantVO> list = orderMapper.selectParticipants(id, limit);
         // 只露姓，不给别人看全名
@@ -189,18 +194,10 @@ public class ActivityServiceImpl implements ActivityService {
                 }
                 continue;
             }
-            if (activity.getGrouped() != null && activity.getGrouped() == 1) {
-                // 已成团：正常收团，已付款订单留在待提货，团长照样能核销
-                if (settleService.finish(activity.getId())) {
-                    stopped++;
-                    log.info("商品下架，已成团场次收团 activityId={} productId={}", activity.getId(), productId);
-                }
-            } else {
-                // 没成团：终止并逐单原路退款，别让居民挂着等
-                if (settleService.failAndRefund(activity.getId(), "商品已下架，系统自动退款")) {
-                    stopped++;
-                    log.info("商品下架，未成团场次终止退款 activityId={} productId={}", activity.getId(), productId);
-                }
+            // 进行中场次统一收团：已付款订单留在待提货，团长照样能核销，未付款订单作废
+            if (settleService.finish(activity.getId())) {
+                stopped++;
+                log.info("商品下架，进行中场次收团 activityId={} productId={}", activity.getId(), productId);
             }
         }
         return stopped;

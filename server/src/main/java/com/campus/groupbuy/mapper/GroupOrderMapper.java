@@ -45,10 +45,6 @@ public interface GroupOrderMapper {
     @Update("UPDATE group_order SET verify_time = NOW() WHERE id = #{id}")
     int markVerifyTime(@Param("id") Long id);
 
-    /** 已付款人数（成团目标达成情况的统计口径） */
-    @Select("SELECT COUNT(*) FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2,3)")
-    int countPaid(@Param("activityId") Long activityId);
-
     /** 已参团成员（详情页头像墙用）：只取已付款的订单，最近的排在前面 */
     @Select("SELECT u.real_name AS name, u.avatar AS avatar FROM group_order o "
             + "JOIN sys_user u ON u.id = o.user_id "
@@ -56,10 +52,6 @@ public interface GroupOrderMapper {
             + "ORDER BY o.pay_time DESC, o.id DESC LIMIT #{limit}")
     List<ParticipantVO> selectParticipants(@Param("activityId") Long activityId,
                                            @Param("limit") int limit);
-
-    /** 成团：该活动下所有已付款、还在拼团中的订单一次性转为待提货 */
-    @Update("UPDATE group_order SET status = 2 WHERE activity_id = #{activityId} AND status = 1")
-    int promotePaidToReady(@Param("activityId") Long activityId);
 
     /** 该活动下可退款订单（已支付但未提货） */
     @Select("SELECT * FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2)")

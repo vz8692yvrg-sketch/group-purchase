@@ -16,8 +16,6 @@ interface Props {
   open: boolean
   order: PayTarget | null
   productName?: string
-  /** 成团目标人数，用于弹窗底部提示 */
-  targetCount?: number
   /** 支付成功后的回调（刷新数据、关弹窗由调用方处理） */
   onPaid: () => void | Promise<void>
   /** 用户选择稍后支付 */
@@ -28,7 +26,7 @@ interface Props {
  * 模拟收银台：下单后原地弹出，长得像微信 / 支付宝的支付窗。
  * 走的是后端的模拟签名 + 回调，不会真实扣款。
  */
-export default function PayModal({ open, order, productName, targetCount, onPaid, onClose }: Props) {
+export default function PayModal({ open, order, productName, onPaid, onClose }: Props) {
   const [method, setMethod] = useState<'wechat' | 'alipay'>('wechat')
   const [paying, setPaying] = useState(false)
 
@@ -106,8 +104,7 @@ export default function PayModal({ open, order, productName, targetCount, onPaid
           </button>
 
           <p className="gp-pay-tip">
-            模拟支付，不会真实扣款。付款后订单进入「拼团中」
-            {targetCount ? `，满 ${targetCount} 人成团才转「待提货」；到点没成团自动退款` : '，成团后才能提货'}。
+            模拟支付，不会真实扣款。付款成功即转「待提货」，凭核销码到自提点取货；活动到点时未支付的订单会自动作废。
           </p>
         </div>
       )}

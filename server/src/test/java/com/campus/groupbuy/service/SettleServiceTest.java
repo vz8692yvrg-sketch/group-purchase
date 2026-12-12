@@ -61,30 +61,9 @@ class SettleServiceTest {
     }
 
     @Test
-    @DisplayName("到点没成团：已付款订单逐单退款")
-    void finishRefundsUngrouped() {
+    @DisplayName("到点收团不动已付款订单：待提货的单子照旧可提")
+    void finishKeepsPaidOrders() {
         GroupActivity activity = build(1, LocalDateTime.now().minusMinutes(1));
-        activity.setGrouped(0);
-        GroupOrder paid = new GroupOrder();
-        paid.setId(9L);
-        paid.setStatus(1);
-        paid.setAmount(new BigDecimal("9.90"));
-        when(activityMapper.selectById(1L)).thenReturn(activity);
-        when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
-        when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(0);
-        when(orderMapper.selectRefundable(1L)).thenReturn(List.of(paid));
-
-        settleService.finish(1L);
-
-        verify(refundRecordMapper).insert(any());
-        verify(orderMapper).casStatus(9L, 1, 5);
-    }
-
-    @Test
-    @DisplayName("到点已成团：订单保持待提货，不退款")
-    void finishKeepsGrouped() {
-        GroupActivity activity = build(1, LocalDateTime.now().minusMinutes(1));
-        activity.setGrouped(1);
         when(activityMapper.selectById(1L)).thenReturn(activity);
         when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
         when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(0);
@@ -99,7 +78,6 @@ class SettleServiceTest {
     @DisplayName("没有未支付订单时不回补库存")
     void finishWithoutUnpaid() {
         GroupActivity activity = build(1, LocalDateTime.now().minusMinutes(1));
-        activity.setGrouped(1);
         when(activityMapper.selectById(1L)).thenReturn(activity);
         when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
         when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(0);

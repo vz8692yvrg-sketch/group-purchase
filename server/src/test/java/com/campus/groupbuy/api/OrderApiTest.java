@@ -54,18 +54,23 @@ class OrderApiTest {
      * 选一场「进行中、还有库存、且该用户没参过团」的活动。
      * 直接用列表第一条会踩到演示数据里早已存在的订单，被 uk_activity_user 判成重复提交。
      */
+    /**
+     * 复制一场进行中的活动，造一个「正在售卖、库存充足、没人下过单」的临时场次。
+     * 不依赖演示数据的时间与库存，事务结束后自动回滚，不会污染演示库。
+     */
     private long onSaleActivityId(String username) {
-        java.util.List<Long> ids = jdbcTemplate.queryForList(
-                "SELECT a.id FROM group_activity a WHERE a.status = 1 AND a.stock > a.sold "
-                        + "AND NOT EXISTS (SELECT 1 FROM group_order o JOIN sys_user u ON u.id = o.user_id "
-                        + "WHERE o.activity_id = a.id AND u.username = ?) "
-                        + "ORDER BY a.id LIMIT 5", Long.class, username);
-        assertTrue(!ids.isEmpty(), "库里没有可参团的进行中活动，请先初始化演示数据");
-        // 演示数据的截止时间是写死的，跑测试时可能早就过期；这里就地把它拉回「正在进行」，
-        // 事务结束后自动回滚，不会污染演示库
-        long id = ids.get(0);
-        jdbcTemplate.update("UPDATE group_activity SET start_time = DATE_SUB(NOW(), INTERVAL 1 HOUR), "
-                + "end_time = DATE_ADD(NOW(), INTERVAL 2 HOUR) WHERE id = ?", id);
+        java.util.Map<String, Object> base = jdbcTemplate.queryForMap(
+                "SELECT product_id, cover_img, pickup_point_id, group_price, target_count, limit_per_user "
+                        + "FROM group_activity ORDER BY id LIMIT 1");
+        jdbcTemplate.update(
+                "INSERT INTO group_activity(product_id, cover_img, pickup_point_id, group_price, target_count, "
+                        + "limit_per_user, start_time, end_time, stock, sold, status, version) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL 1 HOUR), "
+                        + "DATE_ADD(NOW(), INTERVAL 2 HOUR), 1000, 0, 1, 0)",
+                base.get("product_id"), base.get("cover_img"), base.get("pickup_point_id"),
+                base.get("group_price"), base.get("target_count"), base.get("limit_per_user"));
+        Long id = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        assertTrue(id != null && id > 0, "临时活动创建失败，请先初始化演示数据");
         return id;
     }
 

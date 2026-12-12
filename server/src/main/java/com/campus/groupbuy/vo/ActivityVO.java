@@ -21,15 +21,15 @@ public class ActivityVO {
     private Integer stock;
     private Integer sold;
     private Integer status;
-    /** 1 已成团；0 拼团中 */
-    private Integer grouped;
-    /** 已付款人数（成团判定口径：一人一单，订单数即人数） */
+    /** 已参团人数（一人一单，订单数即人数），仅用于展示热闹程度，不构成成团门槛 */
     private Integer paidCount;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     /** 服务器当前时间（毫秒），前端据此校准限时倒计时，避免本机时钟偏差 */
     private Long serverTime;
     private String pickupPointName;
+    /** 自提点 ID，居民端「只看这个自提点」的筛选用 */
+    private Long pickupPointId;
     /** 发起该活动的团长（自提点绑定团长） */
     private Long leaderId;
     private String leaderName;

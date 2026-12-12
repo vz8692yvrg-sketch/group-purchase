@@ -19,6 +19,14 @@ public interface GroupActivityMapper {
     /** 详情，含商品与自提点名称 */
     ActivityVO selectVoById(@Param("id") Long id);
 
+    /** 有活动的自提点清单（居民端筛选用），按场次从多到少 */
+    @Select("SELECT pp.id, pp.name, COUNT(a.id) AS activity_count "
+            + "FROM pickup_point pp JOIN group_activity a ON a.pickup_point_id = pp.id "
+            + "WHERE pp.status = 1 "
+            + "GROUP BY pp.id, pp.name "
+            + "ORDER BY activity_count DESC, pp.id")
+    List<com.campus.groupbuy.vo.PickupPointOptionVO> selectPointOptions();
+
     /** 乐观锁扣减库存：影响行数为 0 表示库存不足 */
     @Update("UPDATE group_activity SET sold = sold + #{qty}, version = version + 1 "
             + "WHERE id = #{id} AND stock - sold >= #{qty}")
@@ -49,11 +57,6 @@ public interface GroupActivityMapper {
             + "#{startTime}, #{endTime}, #{stock}, 0, #{status}, 0)")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(GroupActivity activity);
-
-    /** 成团标记：只有未成团的活动能置位，返回 0 表示别的线程已经标记过 */
-    @Update("UPDATE group_activity SET grouped = 1, version = version + 1 "
-            + "WHERE id = #{id} AND grouped = 0")
-    int markGrouped(@Param("id") Long id);
 
     /** 回补数据库已售数（取消订单、失败退款） */
     @Update("UPDATE group_activity SET sold = sold - #{qty}, version = version + 1 "

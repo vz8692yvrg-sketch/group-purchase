@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   Card, Row, Col, Table, Button, message, Tabs, Input, Select, Tag,
   Modal, Form, InputNumber, Switch, Popconfirm, Space, AutoComplete,
-  DatePicker, Radio, Drawer, Descriptions, Divider
+  DatePicker, Radio, Drawer, Descriptions, Divider, Grid
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import {
@@ -30,6 +30,8 @@ interface StatItem {
 }
 
 export default function Admin() {
+  const screens = Grid.useBreakpoint()
+  const isMobile = !screens.md
   const [tab, setTab] = useState('board')
 
   // 运营看板
@@ -105,7 +107,7 @@ export default function Admin() {
 
   const stats: StatItem[] = [
     { label: '活动总数', value: String(ov.activityTotal ?? 0), extra: '累计开团场次', tone: 'stat-blue' },
-    { label: '已成团', value: String(ov.successCount ?? 0), extra: '拼团成功场次', tone: 'stat-green' },
+    { label: '已结束', value: String(ov.successCount ?? 0), extra: '到点正常收团的场次', tone: 'stat-green' },
     { label: 'GMV', value: '¥' + Number(ov.gmv ?? 0).toFixed(2), extra: '累计成交金额', tone: 'stat-orange' },
     { label: '退款金额', value: '¥' + Number(ov.refundAmount ?? 0).toFixed(2), extra: '售后与终止退款', tone: 'stat-amber' },
     { label: '已终止', value: String(ov.failCount ?? 0), extra: '提前终止并退款', tone: 'stat-pink' },
@@ -122,15 +124,16 @@ export default function Admin() {
       )
     },
     { title: '团长', dataIndex: 'leaderName', width: 120 },
-    { title: '自提点', dataIndex: 'pointName', width: 200 },
-    { title: '已结束场次', dataIndex: 'activityCount', width: 110 },
+    // 手机窄屏隐藏次要列，避免表格被截成半列
+    { title: '自提点', dataIndex: 'pointName', width: 200, responsive: ['md'] },
+    { title: '已结束场次', dataIndex: 'activityCount', width: 110, responsive: ['md'] },
     { title: '成交订单', dataIndex: 'orderCount', width: 110 },
     {
       title: '成交额', dataIndex: 'gmv', width: 130,
-      render: (v: number) => <span className="gp-amount">¥{v}</span>
+      render: (v: number) => <span className="gp-amount">¥{Number(v ?? 0).toFixed(2)}</span>
     },
     {
-      title: '核销率', dataIndex: 'verifyRate', width: 110,
+      title: '核销率', dataIndex: 'verifyRate', width: 110, responsive: ['md'],
       render: (v: number) => (v ?? 0) + '%'
     }
   ]
@@ -138,8 +141,8 @@ export default function Admin() {
   // 团购管理：全平台每一场团购由哪位团长发起、卖得如何
   const actColumns: ColumnsType<ActivityVO> = [
     { title: '商品', width: 230, render: (_: unknown, r: ActivityVO) => <ProductCell row={r} /> },
-    { title: '发起团长', dataIndex: 'leaderName', width: 110, render: (v?: string) => v || '-' },
-    { title: '自提点', dataIndex: 'pickupPointName', width: 150 },
+    { title: '发起团长', dataIndex: 'leaderName', width: 110, responsive: ['md'], render: (v?: string) => v || '-' },
+    { title: '自提点', dataIndex: 'pickupPointName', width: 150, responsive: ['lg'] },
     {
       title: '团购价', width: 100,
       render: (_: unknown, r: ActivityVO) => <span className="gp-amount">¥{r.groupPrice}</span>
@@ -155,8 +158,8 @@ export default function Admin() {
         return <Tag bordered={false} color={meta.color}>{meta.text}</Tag>
       }
     },
-    { title: '开始时间', width: 160, render: (_: unknown, r: ActivityVO) => fmtTime(r.startTime) },
-    { title: '结束时间', width: 160, render: (_: unknown, r: ActivityVO) => fmtTime(r.endTime) },
+    { title: '开始时间', width: 160, responsive: ['lg'], render: (_: unknown, r: ActivityVO) => fmtTime(r.startTime) },
+    { title: '结束时间', width: 160, responsive: ['md'], render: (_: unknown, r: ActivityVO) => fmtTime(r.endTime) },
     {
       title: '操作', width: 130, fixed: 'right',
       render: (_: unknown, r: ActivityVO) => (
@@ -191,9 +194,9 @@ export default function Admin() {
   const ordColumns: ColumnsType<OrderVO> = [
     { title: '订单号', dataIndex: 'orderNo', width: 170, render: (v: string) => <span className="gp-order-no">{v}</span> },
     { title: '居民', dataIndex: 'userName', width: 100, render: (v?: string) => v || '居民' },
-    { title: '商品', dataIndex: 'productName', width: 160 },
-    { title: '团长', dataIndex: 'leaderName', width: 100, render: (v?: string) => v || '-' },
-    { title: '自提点', dataIndex: 'pickupPointName', width: 140 },
+    { title: '商品', dataIndex: 'productName', width: 160, responsive: ['md'] },
+    { title: '团长', dataIndex: 'leaderName', width: 100, responsive: ['lg'], render: (v?: string) => v || '-' },
+    { title: '自提点', dataIndex: 'pickupPointName', width: 140, responsive: ['lg'] },
     { title: '数量', dataIndex: 'quantity', width: 70 },
     { title: '金额', dataIndex: 'amount', width: 100, render: (v: number) => <span className="gp-amount">¥{v}</span> },
     {
@@ -203,7 +206,7 @@ export default function Admin() {
         return <Tag bordered={false} color={meta.color}>{meta.text}</Tag>
       }
     },
-    { title: '下单时间', width: 160, render: (_: unknown, r: OrderVO) => fmtTime(r.createdAt) }
+    { title: '下单时间', width: 160, responsive: ['md'], render: (_: unknown, r: OrderVO) => fmtTime(r.createdAt) }
   ]
 
   const board = (
@@ -223,10 +226,11 @@ export default function Admin() {
       <Card className="gp-table-card" style={{ marginTop: 20 }} title="团长业绩排行 TOP10" loading={loading}>
         <Table<LeaderRankVO>
           rowKey="leaderId"
+          className="gp-rank-table"
           columns={rankColumns}
           dataSource={leaders}
           pagination={false}
-          scroll={{ x: 820 }}
+          scroll={isMobile ? undefined : { x: 820 }}
         />
       </Card>
     </>
@@ -425,7 +429,7 @@ function ProductManage() {
     message.success(
       next === 1
         ? '已上架'
-        : '已下架：该商品相关团购已停止接单，未成团的场次已自动退款，已成团的继续提货'
+        : '已下架：该商品相关团购已停止接单，已付款订单仍可凭核销码提货'
     )
     load()
   }
@@ -480,7 +484,7 @@ function ProductManage() {
           {r.status === 1 ? (
             <Popconfirm
               title="下架这个商品？"
-              description="下架后立刻停止接单：进行中没成团的团自动退款，已成团的继续提货"
+              description="下架后立刻停止接单：进行中的场次一并结束，已付款订单仍可提货"
               onConfirm={() => toggle(r)}
             >
               <Button type="link" size="small">下架</Button>

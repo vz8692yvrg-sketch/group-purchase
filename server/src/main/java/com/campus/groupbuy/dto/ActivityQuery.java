@@ -23,6 +23,8 @@ public class ActivityQuery extends PageQuery {
     private String orderBy;
     /** 按团长筛选（自提点绑定的团长用户 ID） */
     private Long leaderId;
+    /** 按自提点筛选：只查该自提点开的团 */
+    private Long pickupPointId;
     /** scope=mine 时只查当前登录团长自己发起的活动，由 Service 填充 leaderId */
     private String scope;
 }

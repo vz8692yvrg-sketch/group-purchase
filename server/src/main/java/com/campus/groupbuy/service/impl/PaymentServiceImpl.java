@@ -105,27 +105,11 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("支付成功 orderId={} outTradeNo={} amount={}",
                 order.getId(), request.getOutTradeNo(), request.getAmount());
 
-        // 5. 成团判定：付款先落在「已支付（拼团中）」，已付款人数达到成团目标才转「待提货」。
-        //    已成团的活动后续再付款，直接进待提货；没成团就一直挂着，到点由定时任务统一退款。
-        boolean grouped = activity.getGrouped() != null && activity.getGrouped() == 1;
-        if (grouped) {
-            orderMapper.casStatus(order.getId(), 1, 2);
-        } else {
-            int paid = orderMapper.countPaid(order.getActivityId());
-            if (paid >= activity.getTargetCount()) {
-                activityMapper.markGrouped(order.getActivityId());
-                // 本单和之前已付款的订单一起转待提货，团长才能凭核销码发货
-                orderMapper.promotePaidToReady(order.getActivityId());
-                grouped = true;
-                log.info("成团 activityId={} 已付款人数={} 目标={}",
-                        order.getActivityId(), paid, activity.getTargetCount());
-            }
-        }
-        // 佣金按成团后的待提货订单计提：没成团不产生佣金
-        if (grouped) {
-            commissionService.issueForActivity(order.getActivityId());
-        }
-        log.info("支付成功 orderId={} 已成团={}", order.getId(), grouped);
+        // 5. 限时限量口径：付款成功即转「待提货」，凭核销码随时到自提点取货，
+        //    不再等凑满人数；活动到点时未支付订单才作废、库存回补。
+        orderMapper.casStatus(order.getId(), 1, 2);
+        commissionService.issueForActivity(order.getActivityId());
+        log.info("支付成功 orderId={} 已转待提货 activityId={}", order.getId(), order.getActivityId());
     }
 
     @Override
