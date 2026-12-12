@@ -32,8 +32,8 @@ public class PaymentController {
         return Result.ok();
     }
 
-    @Operation(summary = "生成回调签名（仅演示用，居民登录且只能签自己的订单）")
-    @PreAuthorize("hasRole('RESIDENT')")
+    @Operation(summary = "生成回调签名（仅演示用，登录用户且只能签自己的订单）")
+    @PreAuthorize("hasAnyRole('RESIDENT','LEADER','ADMIN')")
     @GetMapping("/sign")
     public Result<String> sign(@RequestParam Long orderId,
                                @RequestParam String outTradeNo,

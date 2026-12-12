@@ -52,29 +52,24 @@ function Shell() {
         </div>
 
         <nav className="gp-nav">
-          {/* 角色边界：居民只管购物，团长只管本点位履约，管理员只管平台运营，互不串门 */}
-          {isResident && (
-            <NavLink to="/activities" className={navClass}>
-              <ShopOutlined />
-              <span className="gp-nav-label">团购活动</span>
-            </NavLink>
-          )}
+          {/* 逛团购 / 我的订单 / 优惠券是对所有登录用户开放的消费能力：团长和管理员也是小区住户，
+              不能因为多了一个经营或管理身份就被挡在门外；团长工作台、后台管理才是各自的专属入口 */}
+          <NavLink to="/activities" className={navClass}>
+            <ShopOutlined />
+            <span className="gp-nav-label">团购活动</span>
+          </NavLink>
+          <NavLink to="/orders" className={navClass}>
+            <ProfileOutlined />
+            <span className="gp-nav-label">我的订单</span>
+          </NavLink>
+          <NavLink to="/coupons" className={navClass}>
+            <GiftOutlined />
+            <span className="gp-nav-label">优惠券</span>
+          </NavLink>
           {isLeader && (
             <NavLink to="/leader" className={navClass}>
               <TeamOutlined />
               <span className="gp-nav-label">团长工作台</span>
-            </NavLink>
-          )}
-          {isResident && (
-            <NavLink to="/coupons" className={navClass}>
-              <GiftOutlined />
-              <span className="gp-nav-label">优惠券</span>
-            </NavLink>
-          )}
-          {isResident && (
-            <NavLink to="/orders" className={navClass}>
-              <ProfileOutlined />
-              <span className="gp-nav-label">我的订单</span>
             </NavLink>
           )}
           {isAdmin && (
@@ -107,11 +102,12 @@ function Shell() {
 
       <main className="gp-content">
         <Routes>
-          {/* 购物相关页面仅居民可进；团长 / 管理员直接敲 URL 也会被弹回各自首页 */}
-          <Route path="/activities" element={isResident ? <Activities /> : <Navigate to={home} />} />
-          <Route path="/activities/:id" element={isResident ? <ActivityDetail /> : <Navigate to={home} />} />
-          <Route path="/orders" element={isResident ? <Orders /> : <Navigate to={home} />} />
-          <Route path="/coupons" element={isResident ? <Coupons /> : <Navigate to={home} />} />
+          {/* 消费页面只要求登录（外层已保证），团长与管理员同样可以参团、下单、领券；
+              经营与运营页仍按角色隔离，越权访问会被弹回各自首页 */}
+          <Route path="/activities" element={<Activities />} />
+          <Route path="/activities/:id" element={<ActivityDetail />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/coupons" element={<Coupons />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/leader" element={isLeader ? <Leader /> : <Navigate to={home} />} />
           <Route path="/admin" element={isAdmin ? <Admin /> : <Navigate to={home} />} />
