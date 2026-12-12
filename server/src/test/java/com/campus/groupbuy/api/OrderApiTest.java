@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -104,33 +105,33 @@ class OrderApiTest {
     }
 
     @Test
-    @DisplayName("管理员不能下单（越权 403）")
-    void adminCannotOrder() throws Exception {
+    @DisplayName("管理员也能参团（消费能力对所有登录用户开放；已在团内则命中一人一单）")
+    void adminCanOrder() throws Exception {
         long activityId = onSaleActivityId();
-        String tk = token("admin");
         MvcResult r = mockMvc.perform(post("/api/orders")
-                        .header("Authorization", "Bearer " + tk)
+                        .header("Authorization", "Bearer " + token("admin"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"activityId\":" + activityId + ",\"quantity\":1}"))
                 .andReturn();
-        assertEquals(403, r.getResponse().getStatus());
+        assertNotEquals(403, r.getResponse().getStatus(), "消费接口不应再按角色拒绝");
         JsonNode node = objectMapper.readTree(r.getResponse().getContentAsString());
-        assertEquals(40301, node.get("code").asInt());
+        int code = node.get("code").asInt();
+        assertTrue(code == 0 || code == 40901 || code == 40902, node.toString());
     }
 
     @Test
-    @DisplayName("团长不能参团购物（角色边界：仅居民可下单，403）")
-    void leaderCannotOrder() throws Exception {
+    @DisplayName("团长也能参团（回归：曾被后端 403 挡住，前端按钮也点不动）")
+    void leaderCanOrder() throws Exception {
         long activityId = onSaleActivityId("leader01");
-        String tk = token("leader01");
         MvcResult r = mockMvc.perform(post("/api/orders")
-                        .header("Authorization", "Bearer " + tk)
+                        .header("Authorization", "Bearer " + token("leader01"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"activityId\":" + activityId + ",\"quantity\":1}"))
                 .andReturn();
-        assertEquals(403, r.getResponse().getStatus());
+        assertNotEquals(403, r.getResponse().getStatus(), "团长不应被判定为越权");
         JsonNode node = objectMapper.readTree(r.getResponse().getContentAsString());
-        assertEquals(40301, node.get("code").asInt(), node.toString());
+        int code = node.get("code").asInt();
+        assertTrue(code == 0 || code == 40901 || code == 40902, node.toString());
     }
 
     @Test

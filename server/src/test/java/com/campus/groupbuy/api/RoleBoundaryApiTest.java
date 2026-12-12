@@ -18,6 +18,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -65,17 +66,18 @@ class RoleBoundaryApiTest {
     }
 
     @Test
-    @DisplayName("团长不能领取优惠券（购物权仅居民）")
-    void leaderCannotReceiveCoupon() throws Exception {
+    @DisplayName("团长也能领券（领券是消费行为，不再是居民专属）")
+    void leaderCanReceiveCoupon() throws Exception {
         MvcResult r = mockMvc.perform(post("/api/coupons/1/receive")
                         .header("Authorization", "Bearer " + token("leader01")))
                 .andReturn();
-        assertEquals(403, r.getResponse().getStatus());
-        assertEquals(40301, body(r).get("code").asInt());
+        assertNotEquals(403, r.getResponse().getStatus(), "领券接口不应按角色拒绝");
+        int code = body(r).get("code").asInt();
+        assertTrue(code == 0 || code == 40901 || code == 40902, body(r).toString());
     }
 
     @Test
-    @DisplayName("团长不能提交售后申请（售后发起权仅居民）")
+    @DisplayName("对非本人订单发起售后 → 40301（防越权操作他人订单）")
     void leaderCannotApplyRefund() throws Exception {
         MvcResult r = mockMvc.perform(post("/api/refunds")
                         .header("Authorization", "Bearer " + token("leader01"))
