@@ -15,14 +15,15 @@ public final class StateMachine {
             2, Set.of(),
             3, Set.of());
 
-    /** 团购订单：0 待支付 / 1 已支付 / 2 待提货 / 3 已提货 / 4 已取消 / 5 已退款 */
+    /** 团购订单：0 待支付 / 1 已支付（拼团中）/ 2 待提货 / 3 已提货 / 4 已取消 / 5 已退款 / 6 拼团失败（待退款） */
     private static final Map<Integer, Set<Integer>> ORDER = Map.of(
             0, Set.of(1, 4),
-            1, Set.of(2, 5),
+            1, Set.of(2, 5, 6),
             2, Set.of(3, 5),
             3, Set.of(),
             4, Set.of(),
-            5, Set.of());
+            5, Set.of(),
+            6, Set.of(5));
 
     private StateMachine() {
     }

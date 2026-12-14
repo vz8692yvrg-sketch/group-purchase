@@ -13,7 +13,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 活动开收团与终止退款
@@ -21,8 +25,8 @@ import java.util.List;
  * 业务口径（限时 + 限量 + 成团门槛）：
  * 1. 团长开团后进入时间窗，居民全程可参团，闸门是库存和倒计时；
  * 2. 付款先记「已支付（拼团中）」，已付款人数达到 target_count 才成团，订单转「待提货」，团长才能核销；
- * 3. 倒计时结束仍未成团：已付款订单逐单原路退款，未付款订单关闭并释放库存；
- * 4. 团长 / 管理员提前终止（1 → 3）同样逐单退款，复用同一套结算逻辑。
+ * 3. 倒计时结束仍未成团：订单先统一转「拼团失败（6）」，退款由兜底扫描逐单原路退回；
+ * 4. 团长 / 管理员提前终止（1 → 3）直接逐单退款，复用同一套结算逻辑。
  *
  * 说明：按任务书"延迟任务或定时扫描，二者需说明取舍"，本系统选择定时扫描——
  * 单机部署、活动量级千级，30 秒一轮的扫描成本远低于引入 MQ 的运维成本。
@@ -38,7 +42,7 @@ public class SettleService {
     private final ActivityService activityService;
     private final CommissionService commissionService;
 
-    /** 每 30 秒扫描一次：待开始→进行中、到点→正常收团 */
+    /** 每 30 秒扫描一次：待开始→进行中、到点→正常收团，最后跑一遍兜底退款 */
     @Scheduled(fixedDelay = 30000, initialDelay = 15000)
     public void scan() {
         LocalDateTime now = LocalDateTime.now();
@@ -55,6 +59,8 @@ public class SettleService {
             }
             finish(activity.getId());
         }
+        // 兜底：拼团失败的订单退款、漏结算的订单补退款，CAS 幂等，失败下轮重试
+        rescueFailedOrders();
     }
 
     /**
@@ -94,29 +100,81 @@ public class SettleService {
             return true;
         }
 
-        // 没凑够人数：已付款的钱原路退回，库存与佣金一起回滚
-        List<GroupOrder> orders = orderMapper.selectRefundable(activityId);
-        int refundQty = 0;
-        for (GroupOrder order : orders) {
+        // 没凑够人数：先整场置为「拼团失败（待退款）」，让居民马上能看到结果；
+        // 真正的退款由 rescueFailedOrders 兜底执行，万一退款环节出错，订单停在
+        // 「拼团失败」而不是卡死在「拼团中」，下一轮扫描会继续重试直到退完。
+        int failed = orderMapper.failGroupOrders(activityId);
+        activityService.evictCache(activityId);
+        log.warn("活动到点未成团，已置为拼团失败 activityId={} 已付款={}/{} 失败订单数={} 关闭未支付订单={}",
+                activityId, paidCount, target, failed, closed);
+        return true;
+    }
+
+    /**
+     * 兜底退款：把「拼团失败（6）」和漏结算的订单（活动已结束/终止但仍停在拼团中）
+     * 逐单退款、回补库存、作废佣金。全部用 CAS 条件更新，天然幂等，
+     * 每轮扫描都会重跑，直到没有任何卡住的订单为止。
+     *
+     * @return 本轮实际退款的订单数
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public int rescueFailedOrders() {
+        List<GroupOrder> stuck = orderMapper.selectStuckOrders();
+        if (stuck.isEmpty()) {
+            return 0;
+        }
+        Map<Long, Integer> releaseByActivity = new HashMap<>();
+        Set<Long> touchedActivities = new HashSet<>();
+        int refunded = 0;
+        for (GroupOrder order : stuck) {
+            // 活动已结束但仍停在「拼团中」的订单：先复核是否真的没成团，
+            // 万一是成团判定漏了，这里补一次成团而不是误退款
+            if (order.getStatus() != null && order.getStatus() == 1) {
+                GroupActivity activity = activityMapper.selectById(order.getActivityId());
+                if (activity == null) {
+                    continue;
+                }
+                int target = activity.getTargetCount() == null ? 0 : activity.getTargetCount();
+                if (target > 0 && orderMapper.countPaidByActivity(order.getActivityId()) >= target) {
+                    orderMapper.promoteAllToPickup(order.getActivityId());
+                    commissionService.issueForActivity(order.getActivityId());
+                    activityService.evictCache(order.getActivityId());
+                    log.warn("兜底补成团 activityId={} orderId={}", order.getActivityId(), order.getId());
+                    continue;
+                }
+            }
+            // CAS 到已退款：影响行数为 0 说明已经退过（或被并发处理），直接跳过
+            if (orderMapper.casStatus(order.getId(), order.getStatus(), 5) <= 0) {
+                continue;
+            }
             RefundRecord refund = new RefundRecord();
             refund.setOrderId(order.getId());
-            refund.setActivityId(activityId);
+            refund.setActivityId(order.getActivityId());
             refund.setAmount(order.getAmount());
             refund.setStatus(1);
-            refund.setReason("到点未凑够 " + target + " 人成团，系统自动退款");
+            refund.setReason(order.getStatus() == 1
+                    ? "活动已结束，系统兜底退款"
+                    : "拼团失败，系统自动退款");
             refundRecordMapper.insert(refund);
-            if (orderMapper.casStatus(order.getId(), order.getStatus(), 5) > 0) {
-                refundQty += order.getQuantity() == null ? 0 : order.getQuantity();
-            }
+            int qty = order.getQuantity() == null ? 0 : order.getQuantity();
+            releaseByActivity.merge(order.getActivityId(), qty, Integer::sum);
+            touchedActivities.add(order.getActivityId());
+            // 已成团后终止的场次佣金可能已计提，这里作废，避免团长白拿钱
             commissionService.voidByOrder(order.getId());
+            refunded++;
         }
-        if (refundQty > 0) {
-            activityMapper.releaseStock(activityId, refundQty);
+        for (Map.Entry<Long, Integer> e : releaseByActivity.entrySet()) {
+            if (e.getValue() > 0) {
+                activityMapper.releaseStock(e.getKey(), e.getValue());
+            }
         }
-        activityService.evictCache(activityId);
-        log.warn("活动到点未成团，已退款 activityId={} 已付款={}/{} 退款单数={} 回补库存={} 关闭未支付订单={}",
-                activityId, paidCount, target, orders.size(), refundQty, closed);
-        return true;
+        for (Long activityId : touchedActivities) {
+            activityService.evictCache(activityId);
+        }
+        if (refunded > 0) {
+            log.warn("兜底退款完成 退款单数={} 回补库存={}", refunded, releaseByActivity);
+        }
+        return refunded;
     }
 
     /** 提前终止：活动置为已终止 + 已支付订单逐单退款 + 未支付订单关闭 */

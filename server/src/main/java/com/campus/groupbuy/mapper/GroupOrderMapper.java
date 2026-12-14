@@ -53,9 +53,18 @@ public interface GroupOrderMapper {
     List<ParticipantVO> selectParticipants(@Param("activityId") Long activityId,
                                            @Param("limit") int limit);
 
-    /** 该活动下可退款订单（已支付但未提货） */
-    @Select("SELECT * FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2)")
+    /** 该活动下可退款订单（拼团失败 / 已支付未提货，终止场景可能还有待提货） */
+    @Select("SELECT * FROM group_order WHERE activity_id = #{activityId} AND status IN (1,2,6)")
     List<GroupOrder> selectRefundable(@Param("activityId") Long activityId);
+
+    /** 拼团失败：把本场所有「拼团中」订单统一置为「拼团失败（待退款）」，可重复调用 */
+    @Update("UPDATE group_order SET status = 6 WHERE activity_id = #{activityId} AND status = 1")
+    int failGroupOrders(@Param("activityId") Long activityId);
+
+    /** 兜底扫描：拼团失败未退款的订单，以及活动已结束/终止却还卡在「拼团中」的漏网订单 */
+    @Select("SELECT o.* FROM group_order o JOIN group_activity a ON a.id = o.activity_id "
+            + "WHERE o.status = 6 OR (o.status = 1 AND a.status IN (2, 3))")
+    List<GroupOrder> selectStuckOrders();
 
     /** 活动失败时关闭该活动下所有未支付订单，并释放一人一单占位 */
     @Update("UPDATE group_order SET status = 4, active_flag = NULL "

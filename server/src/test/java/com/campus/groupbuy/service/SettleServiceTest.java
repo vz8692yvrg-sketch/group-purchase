@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -82,39 +83,22 @@ class SettleServiceTest {
     }
 
     @Test
-    @DisplayName("到点没凑够人数：已付款订单逐单退款，回补库存并作废佣金")
-    void finishRefundsWhenNotFull() {
+    @DisplayName("到点没凑够人数：整场转拼团失败，不内联退款，退款交给兜底扫描")
+    void finishFailsWhenNotFull() {
         GroupActivity activity = build(1, LocalDateTime.now().minusMinutes(1));
-        GroupOrder o1 = new GroupOrder();
-        o1.setId(9L);
-        o1.setStatus(1);
-        o1.setQuantity(2);
-        o1.setAmount(new BigDecimal("9.90"));
-        GroupOrder o2 = new GroupOrder();
-        o2.setId(10L);
-        o2.setStatus(2);
-        o2.setQuantity(1);
-        o2.setAmount(new BigDecimal("4.90"));
-
         when(activityMapper.selectById(1L)).thenReturn(activity);
         when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
         when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(0);
         when(orderMapper.countPaidByActivity(1L)).thenReturn(2);
-        when(orderMapper.selectRefundable(1L)).thenReturn(List.of(o1, o2));
-        when(orderMapper.casStatus(9L, 1, 5)).thenReturn(1);
-        when(orderMapper.casStatus(10L, 2, 5)).thenReturn(1);
+        when(orderMapper.failGroupOrders(1L)).thenReturn(2);
 
         settleService.finish(1L);
 
+        verify(orderMapper).failGroupOrders(1L);
         verify(orderMapper, never()).promoteAllToPickup(anyLong());
-        verify(refundRecordMapper, times(2)).insert(any());
-        verify(orderMapper).casStatus(9L, 1, 5);
-        verify(orderMapper).casStatus(10L, 2, 5);
-        // 退款后把 2 + 1 件库存还回去
-        verify(activityMapper).releaseStock(1L, 3);
-        verify(commissionService).voidByOrder(9L);
-        verify(commissionService).voidByOrder(10L);
-        verify(commissionService, never()).issueForActivity(anyLong());
+        verify(refundRecordMapper, never()).insert(any());
+        verify(activityMapper, never()).releaseStock(anyLong(), anyInt());
+        verify(activityService).evictCache(1L);
     }
 
     @Test
@@ -189,5 +173,87 @@ class SettleServiceTest {
 
         verify(activityMapper).casStatus(1L, 0, 1);
         verify(activityService).evictCache(1L);
+    }
+
+    @Test
+    @DisplayName("兜底：拼团失败订单逐单退款，回补库存并作废佣金")
+    void rescueRefundsFailedOrders() {
+        GroupOrder order = new GroupOrder();
+        order.setId(9L);
+        order.setStatus(6);
+        order.setActivityId(1L);
+        order.setQuantity(2);
+        order.setAmount(new BigDecimal("9.90"));
+        when(orderMapper.selectStuckOrders()).thenReturn(List.of(order));
+        when(orderMapper.casStatus(9L, 6, 5)).thenReturn(1);
+
+        int refunded = settleService.rescueFailedOrders();
+
+        assertEquals(1, refunded);
+        verify(refundRecordMapper).insert(any());
+        verify(orderMapper).casStatus(9L, 6, 5);
+        verify(activityMapper).releaseStock(1L, 2);
+        verify(commissionService).voidByOrder(9L);
+        verify(activityService).evictCache(1L);
+    }
+
+    @Test
+    @DisplayName("兜底：活动已结束仍拼团中的漏网单，复核未成团后退款")
+    void rescueRefundsStuckPaidOrderWhenNotFull() {
+        GroupActivity activity = build(2, LocalDateTime.now().minusMinutes(5));
+        GroupOrder order = new GroupOrder();
+        order.setId(11L);
+        order.setStatus(1);
+        order.setActivityId(1L);
+        order.setQuantity(1);
+        order.setAmount(new BigDecimal("4.90"));
+        when(orderMapper.selectStuckOrders()).thenReturn(List.of(order));
+        when(activityMapper.selectById(1L)).thenReturn(activity);
+        when(orderMapper.countPaidByActivity(1L)).thenReturn(2);
+        when(orderMapper.casStatus(11L, 1, 5)).thenReturn(1);
+
+        settleService.rescueFailedOrders();
+
+        verify(orderMapper, never()).promoteAllToPickup(anyLong());
+        verify(refundRecordMapper).insert(any());
+        verify(activityMapper).releaseStock(1L, 1);
+    }
+
+    @Test
+    @DisplayName("兜底：漏网单复核时发现实际已凑够人数，补成团并计提佣金，不误退款")
+    void rescuePromotesWhenActuallyFull() {
+        GroupActivity activity = build(2, LocalDateTime.now().minusMinutes(5));
+        GroupOrder order = new GroupOrder();
+        order.setId(11L);
+        order.setStatus(1);
+        order.setActivityId(1L);
+        when(orderMapper.selectStuckOrders()).thenReturn(List.of(order));
+        when(activityMapper.selectById(1L)).thenReturn(activity);
+        when(orderMapper.countPaidByActivity(1L)).thenReturn(5);
+        when(orderMapper.promoteAllToPickup(1L)).thenReturn(5);
+
+        settleService.rescueFailedOrders();
+
+        verify(orderMapper).promoteAllToPickup(1L);
+        verify(commissionService).issueForActivity(1L);
+        verify(refundRecordMapper, never()).insert(any());
+        verify(activityMapper, never()).releaseStock(anyLong(), anyInt());
+    }
+
+    @Test
+    @DisplayName("兜底：CAS 抢锁失败说明已被处理过，跳过不重复退款")
+    void rescueSkipsWhenCasMiss() {
+        GroupOrder order = new GroupOrder();
+        order.setId(9L);
+        order.setStatus(6);
+        order.setActivityId(1L);
+        when(orderMapper.selectStuckOrders()).thenReturn(List.of(order));
+        when(orderMapper.casStatus(9L, 6, 5)).thenReturn(0);
+
+        int refunded = settleService.rescueFailedOrders();
+
+        assertEquals(0, refunded);
+        verify(refundRecordMapper, never()).insert(any());
+        verify(activityMapper, never()).releaseStock(anyLong(), anyInt());
     }
 }

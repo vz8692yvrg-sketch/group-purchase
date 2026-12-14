@@ -30,6 +30,19 @@ class StateMachineTest {
     }
 
     @Test
+    @DisplayName("订单 已支付 -> 拼团失败 -> 已退款 合法")
+    void orderFailFlow() {
+        assertDoesNotThrow(() -> StateMachine.assertOrder(1, 6));
+        assertDoesNotThrow(() -> StateMachine.assertOrder(6, 5));
+    }
+
+    @Test
+    @DisplayName("订单 拼团失败 -> 待提货 非法（未成团不能提货）")
+    void orderFailToPickupIllegal() {
+        assertThrows(BizException.class, () -> StateMachine.assertOrder(6, 2));
+    }
+
+    @Test
     @DisplayName("订单 已核销 -> 已取消 非法")
     void orderVerifiedToCancelIllegal() {
         assertThrows(BizException.class, () -> StateMachine.assertOrder(3, 4));

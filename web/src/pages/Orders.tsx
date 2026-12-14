@@ -289,7 +289,9 @@ export default function Orders() {
                   ? '拼团中，成团后生成'
                   : detail.status === 0
                     ? '待支付'
-                    : '-'}
+                    : detail.status === 6
+                      ? '拼团失败，将自动退款'
+                      : '-'}
             </Descriptions.Item>
             <Descriptions.Item label="自提点">{detail.pickupPointName ?? '-'}</Descriptions.Item>
             <Descriptions.Item label="支付时间">{detail.payTime ? fmtTime(detail.payTime) : '-'}</Descriptions.Item>
