@@ -20,6 +20,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,6 +32,7 @@ class SettleServiceTest {
     @Mock private GroupOrderMapper orderMapper;
     @Mock private RefundRecordMapper refundRecordMapper;
     @Mock private ActivityService activityService;
+    @Mock private CommissionService commissionService;
     @InjectMocks private SettleService settleService;
 
     private GroupActivity build(int status, LocalDateTime end) {
@@ -51,6 +53,8 @@ class SettleServiceTest {
         when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
         when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(3);
         when(orderMapper.cancelUnpaidByActivity(1L)).thenReturn(2);
+        // 未凑够人数，走退款分支（默认 0 人）
+        when(orderMapper.countPaidByActivity(1L)).thenReturn(0);
 
         settleService.finish(1L);
 
@@ -61,17 +65,56 @@ class SettleServiceTest {
     }
 
     @Test
-    @DisplayName("到点收团不动已付款订单：待提货的单子照旧可提")
-    void finishKeepsPaidOrders() {
+    @DisplayName("到点已凑够人数：整场转待提货，不退款")
+    void finishPromotesWhenReachTarget() {
         GroupActivity activity = build(1, LocalDateTime.now().minusMinutes(1));
         when(activityMapper.selectById(1L)).thenReturn(activity);
         when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
         when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(0);
+        when(orderMapper.countPaidByActivity(1L)).thenReturn(5);
+        when(orderMapper.promoteAllToPickup(1L)).thenReturn(5);
 
         settleService.finish(1L);
 
+        verify(orderMapper).promoteAllToPickup(1L);
+        verify(commissionService).issueForActivity(1L);
         verify(refundRecordMapper, never()).insert(any());
-        verify(orderMapper, never()).casStatus(anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("到点没凑够人数：已付款订单逐单退款，回补库存并作废佣金")
+    void finishRefundsWhenNotFull() {
+        GroupActivity activity = build(1, LocalDateTime.now().minusMinutes(1));
+        GroupOrder o1 = new GroupOrder();
+        o1.setId(9L);
+        o1.setStatus(1);
+        o1.setQuantity(2);
+        o1.setAmount(new BigDecimal("9.90"));
+        GroupOrder o2 = new GroupOrder();
+        o2.setId(10L);
+        o2.setStatus(2);
+        o2.setQuantity(1);
+        o2.setAmount(new BigDecimal("4.90"));
+
+        when(activityMapper.selectById(1L)).thenReturn(activity);
+        when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
+        when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(0);
+        when(orderMapper.countPaidByActivity(1L)).thenReturn(2);
+        when(orderMapper.selectRefundable(1L)).thenReturn(List.of(o1, o2));
+        when(orderMapper.casStatus(9L, 1, 5)).thenReturn(1);
+        when(orderMapper.casStatus(10L, 2, 5)).thenReturn(1);
+
+        settleService.finish(1L);
+
+        verify(orderMapper, never()).promoteAllToPickup(anyLong());
+        verify(refundRecordMapper, times(2)).insert(any());
+        verify(orderMapper).casStatus(9L, 1, 5);
+        verify(orderMapper).casStatus(10L, 2, 5);
+        // 退款后把 2 + 1 件库存还回去
+        verify(activityMapper).releaseStock(1L, 3);
+        verify(commissionService).voidByOrder(9L);
+        verify(commissionService).voidByOrder(10L);
+        verify(commissionService, never()).issueForActivity(anyLong());
     }
 
     @Test

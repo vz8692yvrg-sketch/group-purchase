@@ -843,6 +843,14 @@ body {
 .gp-join-avatar:first-child { margin-left: 0; }
 .gp-join-more { background: #ffe7db; color: #b45309; }
 .gp-join-empty { background: #f1f3f6; color: #a0aab6; }
+/* 还没满的人头位：虚线灰圈，一眼看出「这里还差人」 */
+.gp-join-slot {
+  background: #fff;
+  border: 2px dashed #f0c8b4;
+  color: #d08a6a;
+  font-size: 13px;
+  font-weight: 600;
+}
 .gp-join-text { font-size: 13px; color: #6b3b22; line-height: 1.5; }
 .gp-join-text b { color: #e4442b; font-weight: 700; }
 .gp-join-hint { color: #b1704f; }

@@ -57,6 +57,17 @@ export default function ActivityDetail() {
     loadMembers()
   }, [id])
 
+  // 拼团进行中：每 6 秒刷新一次人数与成员头像，别人参团后头像墙会自己逐个亮起来
+  useEffect(() => {
+    if (!data || data.status !== 1) return
+    if ((data.paidCount ?? 0) >= Math.max(1, data.targetCount ?? 1)) return
+    const timer = window.setInterval(() => {
+      load()
+      loadMembers()
+    }, 6000)
+    return () => window.clearInterval(timer)
+  }, [id, data?.status, data?.paidCount, data?.targetCount])
+
   const originAmount = data ? Number((data.groupPrice * qty).toFixed(2)) : 0
 
   useEffect(() => {
@@ -95,12 +106,13 @@ export default function ActivityDetail() {
     const fresh = await get<ActivityVO>('/activities/' + id)
     setData(fresh)
     loadMembers()
-    const left = Math.max(0, (fresh.stock ?? 0) - (fresh.sold ?? 0))
-    message.success(
-      left > 0
-        ? '支付成功，凭核销码到自提点提货，本场还剩 ' + left + ' 件可抢'
-        : '支付成功，凭核销码到自提点提货，本场已售罄'
-    )
+    const target = Math.max(1, fresh.targetCount ?? 1)
+    const paid = fresh.paidCount ?? 0
+    if (paid >= target) {
+      message.success(`支付成功，本场已凑够 ${target} 人成团，凭核销码到自提点取货`)
+    } else {
+      message.success(`支付成功，已进入拼团，还差 ${target - paid} 人成团`)
+    }
     setPayOrder(null)
   }
 
@@ -128,6 +140,15 @@ export default function ActivityDetail() {
   const chosenCoupon = coupons.find((x) => x.id === couponId)
   const discount = chosenCoupon ? Math.min(chosenCoupon.amount, originAmount) : 0
   const payable = Math.max(0.01, Number((originAmount - discount).toFixed(2)))
+
+  // 成团进度：一人一单，paidCount 就是真实付款人数；凑够 targetCount 才算成团
+  const targetCount = Math.max(1, data.targetCount ?? 1)
+  const paidCount = data.paidCount ?? 0
+  const grouped = paidCount >= targetCount
+  const shortage = Math.max(0, targetCount - paidCount)
+  // 人头位最多摆 6 个，人数多时用「+N」汇总，避免把卡片撑爆
+  const MAX_SLOTS = 6
+  const slots = Math.min(targetCount, MAX_SLOTS)
 
   return (
     <div>
@@ -165,11 +186,14 @@ export default function ActivityDetail() {
             </div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">3</span>
-              <span>自提：付款后即转待提货，凭核销码到 {data.pickupPointName || '自提点'} 取货，不用凑人数</span>
+              <span>
+                成团：凑够 {targetCount} 人即成团，成团后凭核销码到 {data.pickupPointName || '自提点'} 取货；
+                没凑够之前订单只停在「拼团中」，不生成核销码
+              </span>
             </div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">4</span>
-              <span>取消：只有团长或管理员提前终止本场，已付款的钱才原路退回</span>
+              <span>退款：倒计时结束仍未凑够 {targetCount} 人，已付的钱原路全额退回</span>
             </div>
           </div>
         </Col>
@@ -217,29 +241,52 @@ export default function ActivityDetail() {
               <div className="gp-stock-warn"><ThunderboltFilled /> 只剩 {remain} 件，拼完即止</div>
             )}
 
-            {/* 参团头像墙：拼多多那种「谁已经在团里」的小条 */}
+            {/* 成团人头位：一共 targetCount 个位置，谁付款谁的头像就亮起来，剩下的留灰位等人 */}
             <div className="gp-join-box">
               <div className="gp-join-avatars">
-                {members.slice(0, 5).map((m, i) => (
-                  m.avatar
-                    ? <img key={i} src={m.avatar} alt={m.name} className="gp-join-avatar" />
-                    : <span key={i} className="gp-join-avatar">{m.name.slice(0, 1)}</span>
-                ))}
-                {(data.paidCount ?? 0) > 5 && (
-                  <span className="gp-join-avatar gp-join-more">+{(data.paidCount ?? 0) - 5}</span>
-                )}
-                {members.length === 0 && <span className="gp-join-avatar gp-join-empty">?</span>}
+                {Array.from({ length: slots }).map((_, i) => {
+                  const m = members[i]
+                  const filled = i < Math.min(paidCount, slots)
+                  if (filled && m) {
+                    return m.avatar
+                      ? <img key={i} src={m.avatar} alt={m.name} className="gp-join-avatar" />
+                      : <span key={i} className="gp-join-avatar">{m.name.slice(0, 1)}</span>
+                  }
+                  if (filled) {
+                    // 已付款但列表还没取到（或超过 6 人）：用实心圆占位，颜色与头像一致
+                    return <span key={i} className="gp-join-avatar">✓</span>
+                  }
+                  // 还没满的位置：灰色虚位，提示「这里还缺人」
+                  return (
+                    <span
+                      key={i}
+                      className="gp-join-avatar gp-join-slot"
+                      title={grouped ? '已成团' : '等待邻居加入'}
+                    >
+                      {i === slots - 1 && targetCount > MAX_SLOTS ? `+${shortage}` : ''}
+                    </span>
+                  )
+                })}
               </div>
               <div className="gp-join-text">
-                {(data.paidCount ?? 0) > 0 ? (
+                {grouped ? (
                   <>
-                    <b>{members[0]?.name ?? '邻居'}</b> 等 <b>{data.paidCount}</b> 人已下单
+                    已凑够 <b>{targetCount}</b> 人成团，<b>可以提货了</b>
                     <span className="gp-join-hint">
-                      {remain > 0 ? `，还剩 ${remain} 件可抢` : '，本场已售罄'}
+                      {`，凭核销码到 ${data.pickupPointName || '自提点'} 取货`}
                     </span>
                   </>
+                ) : paidCount > 0 ? (
+                  <>
+                    已参团 <b>{paidCount}</b> / {targetCount} 人，
+                    <b>还差 {shortage} 人成团</b>
+                    <span className="gp-join-hint">，成团后才生成核销码</span>
+                  </>
                 ) : (
-                  <>这个团还没人，来当第一个参团的人</>
+                  <>
+                    这个团还差 <b>{targetCount}</b> 人，来当第一个参团的人
+                    <span className="gp-join-hint">，凑满即成团</span>
+                  </>
                 )}
               </div>
             </div>
@@ -326,7 +373,9 @@ export default function ActivityDetail() {
                 >
                   立即参团
                 </Button>
-                <span className="gp-section-desc">付款成功即转待提货，凭核销码随时取；库存抢完或到点即停止接单</span>
+                <span className="gp-section-desc">
+                  付款后进入拼团，凑够 {targetCount} 人即成团；成团后凭核销码取货，到点没凑够自动全额退款
+                </span>
               </div>
             ) : (
               <Alert

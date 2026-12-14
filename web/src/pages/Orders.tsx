@@ -64,7 +64,7 @@ export default function Orders() {
   }
 
   const onPaid = async () => {
-    message.success('支付成功，凭核销码到自提点取货')
+    message.success('支付成功，已进入拼团，凑够人数成团后才有核销码')
     setPayTarget(null)
     await load(page)
   }
@@ -163,7 +163,7 @@ export default function Orders() {
     <div>
       <div className="gp-page-head">
         <h1 className="gp-page-title">我的订单</h1>
-        <p className="gp-page-sub">查看订单进度、完成支付，凭核销码到自提点取货</p>
+        <p className="gp-page-sub">查看订单进度、完成支付；凑够人数成团后，凭核销码到自提点取货</p>
       </div>
 
       <Card className="gp-table-card">
@@ -285,7 +285,11 @@ export default function Orders() {
             <Descriptions.Item label="核销码">
               {detail.verifyCode
                 ? <b style={{ letterSpacing: 2, color: '#f04e23' }}>{detail.verifyCode}</b>
-                : '支付后生成'}
+                : detail.status === 1
+                  ? '拼团中，凑够人数成团后生成'
+                  : detail.status === 0
+                    ? '支付后进入拼团'
+                    : '-'}
             </Descriptions.Item>
             <Descriptions.Item label="自提点">{detail.pickupPointName ?? '-'}</Descriptions.Item>
             <Descriptions.Item label="支付时间">{detail.payTime ? fmtTime(detail.payTime) : '-'}</Descriptions.Item>

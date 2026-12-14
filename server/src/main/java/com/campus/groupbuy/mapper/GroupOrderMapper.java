@@ -82,6 +82,20 @@ public interface GroupOrderMapper {
             + "AND active_flag IS NOT NULL")
     int countActiveByUser(@Param("activityId") Long activityId, @Param("userId") Long userId);
 
+    /**
+     * 已付款人数：一人一单，订单数即人数。
+     * 含「已支付（拼团中）」「待提货」「已核销」三种状态，都是真金白银付过钱的。
+     */
+    @Select("SELECT COUNT(*) FROM group_order WHERE activity_id = #{activityId} AND status IN (1, 2, 3)")
+    int countPaidByActivity(@Param("activityId") Long activityId);
+
+    /**
+     * 成团：把本场所有「已支付（拼团中）」的订单统一转成「待提货」，
+     * 核销码随之生效。对已经是待提货 / 已核销的订单无副作用，可重复调用。
+     */
+    @Update("UPDATE group_order SET status = 2 WHERE activity_id = #{activityId} AND status = 1")
+    int promoteAllToPickup(@Param("activityId") Long activityId);
+
     /** 分拣单明细：该活动下待提货与已核销的订单，SQL 见 GroupOrderMapper.xml */
     List<com.campus.groupbuy.vo.SortingRowVO> selectSortingRows(@Param("activityId") Long activityId);
 }

@@ -173,6 +173,42 @@ class OrderServiceImplTest {
     }
 
     @Test
+    @DisplayName("拼团中的订单不下发核销码：没成团不能去自提点")
+    void detailHidesVerifyCodeWhileGrouping() {
+        com.campus.groupbuy.vo.OrderVO vo = new com.campus.groupbuy.vo.OrderVO();
+        vo.setId(500L);
+        vo.setStatus(1);
+        vo.setVerifyCode("V1234567890");
+        when(orderMapper.selectVoById(500L)).thenReturn(vo);
+        GroupOrder order = new GroupOrder();
+        order.setId(500L);
+        order.setUserId(4L);
+        when(orderMapper.selectById(500L)).thenReturn(order);
+
+        com.campus.groupbuy.vo.OrderVO result = orderService.detail(500L);
+
+        org.junit.jupiter.api.Assertions.assertNull(result.getVerifyCode());
+    }
+
+    @Test
+    @DisplayName("已成团（待提货）的订单正常下发核销码")
+    void detailKeepsVerifyCodeAfterGroupSuccess() {
+        com.campus.groupbuy.vo.OrderVO vo = new com.campus.groupbuy.vo.OrderVO();
+        vo.setId(501L);
+        vo.setStatus(2);
+        vo.setVerifyCode("V9876543210");
+        when(orderMapper.selectVoById(501L)).thenReturn(vo);
+        GroupOrder order = new GroupOrder();
+        order.setId(501L);
+        order.setUserId(4L);
+        when(orderMapper.selectById(501L)).thenReturn(order);
+
+        com.campus.groupbuy.vo.OrderVO result = orderService.detail(501L);
+
+        assertEquals("V9876543210", result.getVerifyCode());
+    }
+
+    @Test
     @DisplayName("未指定券时自动用最优惠券并抵扣")
     void autoPicksBestCoupon() {
         when(rateLimitService.tryAcquire(4L)).thenReturn(true);

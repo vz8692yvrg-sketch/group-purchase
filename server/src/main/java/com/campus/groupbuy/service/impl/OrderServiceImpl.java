@@ -185,6 +185,7 @@ public class OrderServiceImpl implements OrderService {
         Long userId = CurrentUser.id();
         PageHelper.startPage(query.getPageNum(), query.getPageSize());
         List<OrderVO> list = orderMapper.pageByUser(userId, query);
+        list.forEach(this::hideVerifyCodeBeforeGroupSuccess);
         PageInfo<OrderVO> info = new PageInfo<>(list);
         return PageResult.of(info.getTotal(), info.getPages(), info.getList());
     }
@@ -200,7 +201,19 @@ public class OrderServiceImpl implements OrderService {
         if (!order.getUserId().equals(userId)) {
             throw new BizException(ResultCode.FORBIDDEN, "无权查看该订单");
         }
+        hideVerifyCodeBeforeGroupSuccess(vo);
         return vo;
+    }
+
+    /**
+     * 核销码只在「成团之后」才有效：订单必须已经是待提货（2）或已核销（3）。
+     * 拼团中（1）、待支付（0）一律不下发，避免居民拿着一个还不能用的码去自提点。
+     */
+    private void hideVerifyCodeBeforeGroupSuccess(OrderVO vo) {
+        Integer status = vo.getStatus();
+        if (status == null || (status != 2 && status != 3)) {
+            vo.setVerifyCode(null);
+        }
     }
 
     @Override
@@ -240,7 +253,7 @@ public class OrderServiceImpl implements OrderService {
     /**
      * 参团校验：限时 + 限量。
      * 活动一旦进入时间窗就全程可下单，直到库存清零或倒计时结束；
-     * 「成团人数」只是目标值，不构成下单门槛。
+     * 成团人数不限制下单，只决定「凑满才转待提货、没凑满到点全额退款」。
      */
     private void assertOnSale(GroupActivity activity) {
         LocalDateTime now = LocalDateTime.now();

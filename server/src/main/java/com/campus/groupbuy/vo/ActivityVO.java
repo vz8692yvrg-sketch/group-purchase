@@ -21,7 +21,7 @@ public class ActivityVO {
     private Integer stock;
     private Integer sold;
     private Integer status;
-    /** 已参团人数（一人一单，订单数即人数），仅用于展示热闹程度，不构成成团门槛 */
+    /** 已付款人数（一人一单，订单数即人数）：达到 targetCount 成团，是能否提货的门槛 */
     private Integer paidCount;
     private LocalDateTime startTime;
     private LocalDateTime endTime;

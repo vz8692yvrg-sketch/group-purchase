@@ -194,7 +194,7 @@ public class ActivityServiceImpl implements ActivityService {
                 }
                 continue;
             }
-            // 进行中场次统一收团：已付款订单留在待提货，团长照样能核销，未付款订单作废
+            // 进行中场次统一收团：已成团的订单留在待提货，未成团的按门槛逐单退款
             if (settleService.finish(activity.getId())) {
                 stopped++;
                 log.info("商品下架，进行中场次收团 activityId={} productId={}", activity.getId(), productId);

@@ -10,6 +10,7 @@ import com.campus.groupbuy.mapper.GroupActivityMapper;
 import com.campus.groupbuy.mapper.GroupOrderMapper;
 import com.campus.groupbuy.mapper.PaymentRecordMapper;
 import com.campus.groupbuy.security.CurrentUser;
+import com.campus.groupbuy.service.ActivityCacheService;
 import com.campus.groupbuy.service.CommissionService;
 import com.campus.groupbuy.service.PaymentService;
 import jakarta.annotation.PostConstruct;
@@ -39,6 +40,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final GroupActivityMapper activityMapper;
     private final PaymentRecordMapper paymentRecordMapper;
     private final CommissionService commissionService;
+    private final ActivityCacheService activityCacheService;
 
     /** 生产环境由 PAY_SECRET 环境变量注入；未配置时启动期生成临时密钥，不落盘、不进仓库 */
     @Value("${app.pay.secret:}")
@@ -104,12 +106,24 @@ public class PaymentServiceImpl implements PaymentService {
         }
         log.info("支付成功 orderId={} outTradeNo={} amount={}",
                 order.getId(), request.getOutTradeNo(), request.getAmount());
+        // 成团进度（paidCount）是详情页头像墙的数据源，付款后必须让缓存失效，
+        // 否则别的居民刷新详情仍然看到旧人数，头像不会亮
+        activityCacheService.evict(order.getActivityId());
 
-        // 5. 限时限量口径：付款成功即转「待提货」，凭核销码随时到自提点取货，
-        //    不再等凑满人数；活动到点时未支付订单才作废、库存回补。
-        orderMapper.casStatus(order.getId(), 1, 2);
-        commissionService.issueForActivity(order.getActivityId());
-        log.info("支付成功 orderId={} 已转待提货 activityId={}", order.getId(), order.getActivityId());
+        // 5. 成团门槛：付款成功先停在「已支付（拼团中）」，此时还没有核销码。
+        //    已付款人数凑够 target_count 才整场转「待提货」，居民才凭核销码到自提点取货；
+        //    到点仍没凑满的，由 SettleService 统一逐单退款。
+        int paidCount = orderMapper.countPaidByActivity(order.getActivityId());
+        int target = activity.getTargetCount() == null ? 0 : activity.getTargetCount();
+        if (target > 0 && paidCount >= target) {
+            int promoted = orderMapper.promoteAllToPickup(order.getActivityId());
+            commissionService.issueForActivity(order.getActivityId());
+            log.info("支付成功并成团 orderId={} activityId={} 已付款人数={}/{} 转待提货={}",
+                    order.getId(), order.getActivityId(), paidCount, target, promoted);
+        } else {
+            log.info("支付成功，拼团中 orderId={} activityId={} 已付款人数={}/{}",
+                    order.getId(), order.getActivityId(), paidCount, target);
+        }
     }
 
     @Override

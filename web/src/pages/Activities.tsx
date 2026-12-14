@@ -62,7 +62,7 @@ export default function Activities() {
         <span className="gp-hero-eyebrow"><FireFilled /> 今日鲜 · 正在开团</span>
         <h1 className="gp-hero-title">今天拼一单，新鲜不贵</h1>
         <p className="gp-hero-subtitle">
-          团长每日精选好物，限时开团、限量供应，倒计时内随时参团，抢完即止；付款后凭核销码到自提点取货，不用等满人数。
+          团长每日精选好物，限时开团、限量供应，倒计时内随时参团，抢完即止；凑够成团人数即成团，成团后凭核销码到自提点取货。
         </p>
         <div className="gp-hero-actions">
           <Input.Search

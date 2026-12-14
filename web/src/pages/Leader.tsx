@@ -699,8 +699,8 @@ export default function Leader() {
                   </Form.Item>
                   <Form.Item
                     name="targetCount"
-                    label="参考人数（不影响下单）"
-                    extra="只作为热度参考展示，居民付款后即可提货，不用凑满人数"
+                    label="成团人数"
+                    extra="凑够这个人数才算成团，成团后居民才能凭核销码提货；到点没凑够则全额退款"
                     rules={[{ required: true }]}
                   >
                     <InputNumber size="large" min={2} max={100} style={{ width: '100%' }} />
@@ -734,7 +734,8 @@ export default function Leader() {
                   <div className="gp-buy-bar" style={{ marginTop: 4 }}>
                     <b>限时开团说明</b>
                     <span className="gp-section-desc">
-                      开团时间一到就进入「进行中」，截止前都能下单；库存抢完立刻停止接单，付款成功即转「待提货」，到点没付款的订单自动作废。
+                      开团时间一到就进入「进行中」，截止前都能下单；库存抢完立刻停止接单。居民付款后先进入「拼团中」，
+                      凑够成团人数才统一转「待提货」并发放核销码；到点没凑够，已付的钱全额退回。
                     </span>
                   </div>
                   <Button type="primary" size="large" htmlType="submit" style={{ marginTop: 16 }}>

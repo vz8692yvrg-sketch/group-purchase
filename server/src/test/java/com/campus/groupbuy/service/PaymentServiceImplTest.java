@@ -31,13 +31,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("支付回调：验签、活动状态、付款即待提货与幂等")
+@DisplayName("支付回调：验签、活动状态、成团门槛与幂等")
 class PaymentServiceImplTest {
 
     @Mock private GroupOrderMapper orderMapper;
     @Mock private GroupActivityMapper activityMapper;
     @Mock private PaymentRecordMapper paymentRecordMapper;
     @Mock private CommissionService commissionService;
+    @Mock private ActivityCacheService activityCacheService;
 
     @InjectMocks private PaymentServiceImpl paymentService;
 
@@ -139,15 +140,33 @@ class PaymentServiceImplTest {
     }
 
     @Test
-    @DisplayName("付款成功即转待提货，并按活动计提佣金")
-    void callbackPromotesToReady() {
+    @DisplayName("付款成功但人数没凑够：订单停在拼团中，不生成核销码、不计提佣金")
+    void callbackStaysInGroupingWhenNotFull() {
         when(orderMapper.selectById(1L)).thenReturn(order());
         when(activityMapper.selectById(2L)).thenReturn(activity(1));
         when(paymentRecordMapper.insert(any())).thenReturn(1);
         when(orderMapper.markPaid(1L)).thenReturn(1);
+        when(orderMapper.countPaidByActivity(2L)).thenReturn(2);
         String sign = paymentService.sign(1L, "PAY00000001", "9.90");
         paymentService.callback(req(sign));
-        verify(orderMapper).casStatus(1L, 1, 2);
+        verify(orderMapper, never()).promoteAllToPickup(anyLong());
+        verify(commissionService, never()).issueForActivity(anyLong());
+        // 付款后必须让活动详情缓存失效，否则头像墙人数不刷新
+        verify(activityCacheService).evict(2L);
+    }
+
+    @Test
+    @DisplayName("付款后已凑够成团人数：整场转待提货并计提佣金")
+    void callbackPromotesWhenReachTarget() {
+        when(orderMapper.selectById(1L)).thenReturn(order());
+        when(activityMapper.selectById(2L)).thenReturn(activity(1));
+        when(paymentRecordMapper.insert(any())).thenReturn(1);
+        when(orderMapper.markPaid(1L)).thenReturn(1);
+        when(orderMapper.countPaidByActivity(2L)).thenReturn(5);
+        when(orderMapper.promoteAllToPickup(2L)).thenReturn(5);
+        String sign = paymentService.sign(1L, "PAY00000001", "9.90");
+        paymentService.callback(req(sign));
+        verify(orderMapper).promoteAllToPickup(2L);
         verify(commissionService).issueForActivity(2L);
     }
 

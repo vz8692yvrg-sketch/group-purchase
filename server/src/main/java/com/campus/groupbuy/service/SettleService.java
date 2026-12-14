@@ -36,6 +36,7 @@ public class SettleService {
     private final GroupOrderMapper orderMapper;
     private final RefundRecordMapper refundRecordMapper;
     private final ActivityService activityService;
+    private final CommissionService commissionService;
 
     /** 每 30 秒扫描一次：待开始→进行中、到点→正常收团 */
     @Scheduled(fixedDelay = 30000, initialDelay = 15000)
@@ -57,9 +58,10 @@ public class SettleService {
     }
 
     /**
-     * 到点正常收团：活动置为已结束，关闭未支付订单并回补其占用的库存。
-     * 已付款订单早已在支付成功时转成「待提货」，团长随时可以核销，
-     * 所以收团只负责关掉没付钱的占位单，不动已付款订单。
+     * 到点正常收团，按成团门槛结算：
+     * 1. 已付款人数 ≥ 成团人数 → 整场转「待提货」，团长可以核销；
+     * 2. 没凑够 → 已付款订单逐单原路退款、回补库存、佣金作废，订单置为已退款；
+     * 3. 两种情况都要关掉没付钱的占位单并释放库存。
      *
      * @return true 表示本次调用完成了 1→2 的状态变更；false 表示状态已被其他线程变更
      */
@@ -80,9 +82,40 @@ public class SettleService {
             activityMapper.releaseStock(activityId, unpaidQty);
         }
 
+        int target = activity.getTargetCount() == null ? 0 : activity.getTargetCount();
+        int paidCount = orderMapper.countPaidByActivity(activityId);
+        if (target > 0 && paidCount >= target) {
+            // 到点刚好凑够人数，同样算成团
+            int promoted = orderMapper.promoteAllToPickup(activityId);
+            commissionService.issueForActivity(activityId);
+            activityService.evictCache(activityId);
+            log.info("活动到点收团并成团 activityId={} 已付款={}/{} 转待提货={} 关闭未支付订单={}",
+                    activityId, paidCount, target, promoted, closed);
+            return true;
+        }
+
+        // 没凑够人数：已付款的钱原路退回，库存与佣金一起回滚
+        List<GroupOrder> orders = orderMapper.selectRefundable(activityId);
+        int refundQty = 0;
+        for (GroupOrder order : orders) {
+            RefundRecord refund = new RefundRecord();
+            refund.setOrderId(order.getId());
+            refund.setActivityId(activityId);
+            refund.setAmount(order.getAmount());
+            refund.setStatus(1);
+            refund.setReason("到点未凑够 " + target + " 人成团，系统自动退款");
+            refundRecordMapper.insert(refund);
+            if (orderMapper.casStatus(order.getId(), order.getStatus(), 5) > 0) {
+                refundQty += order.getQuantity() == null ? 0 : order.getQuantity();
+            }
+            commissionService.voidByOrder(order.getId());
+        }
+        if (refundQty > 0) {
+            activityMapper.releaseStock(activityId, refundQty);
+        }
         activityService.evictCache(activityId);
-        log.info("活动到点收团 activityId={} 关闭未支付订单={} 回补库存={}",
-                activityId, closed, unpaidQty);
+        log.warn("活动到点未成团，已退款 activityId={} 已付款={}/{} 退款单数={} 回补库存={} 关闭未支付订单={}",
+                activityId, paidCount, target, orders.size(), refundQty, closed);
         return true;
     }
 
@@ -111,6 +144,7 @@ public class SettleService {
             activityMapper.releaseStock(activityId, unpaidQty);
         }
         List<GroupOrder> orders = orderMapper.selectRefundable(activityId);
+        int refundQty = 0;
         for (GroupOrder order : orders) {
             RefundRecord refund = new RefundRecord();
             refund.setOrderId(order.getId());
@@ -119,11 +153,18 @@ public class SettleService {
             refund.setStatus(1);
             refund.setReason(reason);
             refundRecordMapper.insert(refund);
-            orderMapper.casStatus(order.getId(), order.getStatus(), 5);
+            if (orderMapper.casStatus(order.getId(), order.getStatus(), 5) > 0) {
+                refundQty += order.getQuantity() == null ? 0 : order.getQuantity();
+            }
+            // 已成团后终止的场次，佣金已经计提过，这里必须作废，避免团长白拿钱
+            commissionService.voidByOrder(order.getId());
+        }
+        if (refundQty > 0) {
+            activityMapper.releaseStock(activityId, refundQty);
         }
         activityService.evictCache(activityId);
-        log.warn("活动提前终止，已退款 activityId={} 退款单数={} 关闭未支付订单={} 原因={}",
-                activityId, orders.size(), closedUnpaid, reason);
+        log.warn("活动提前终止，已退款 activityId={} 退款单数={} 回补库存={} 关闭未支付订单={} 原因={}",
+                activityId, orders.size(), refundQty, closedUnpaid, reason);
         return true;
     }
 }

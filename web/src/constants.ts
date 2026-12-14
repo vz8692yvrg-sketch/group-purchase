@@ -6,10 +6,10 @@ export const ACTIVITY_STATUS: Record<number, { text: string; color: string }> = 
   3: { text: '已终止', color: 'red' }
 }
 
-/** 订单状态：0 待支付 / 1 已支付（付款瞬间过渡态）/ 2 待提货 / 3 已核销 / 4 已取消 / 5 已退款 */
+/** 订单状态：0 待支付 / 1 已支付（拼团中，等人凑满）/ 2 待提货 / 3 已核销 / 4 已取消 / 5 已退款 */
 export const ORDER_STATUS: Record<number, { text: string; color: string }> = {
   0: { text: '待支付', color: 'orange' },
-  1: { text: '已支付', color: 'gold' },
+  1: { text: '拼团中', color: 'gold' },
   2: { text: '待提货', color: 'green' },
   3: { text: '已核销', color: 'default' },
   4: { text: '已取消', color: 'default' },
