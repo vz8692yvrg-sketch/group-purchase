@@ -156,6 +156,8 @@ public class SettleService {
                     ? "活动已结束，系统兜底退款"
                     : "拼团失败，系统自动退款");
             refundRecordMapper.insert(refund);
+            // 退款后作废核销码，防止已退款的单还能被验
+            orderMapper.clearVerifyCode(order.getId());
             int qty = order.getQuantity() == null ? 0 : order.getQuantity();
             releaseByActivity.merge(order.getActivityId(), qty, Integer::sum);
             touchedActivities.add(order.getActivityId());
@@ -203,7 +205,12 @@ public class SettleService {
         }
         List<GroupOrder> orders = orderMapper.selectRefundable(activityId);
         int refundQty = 0;
+        int refunded = 0;
         for (GroupOrder order : orders) {
+            // 先抢状态，抢不到说明已被其他线程退过，不能再写退款流水
+            if (orderMapper.casStatus(order.getId(), order.getStatus(), 5) <= 0) {
+                continue;
+            }
             RefundRecord refund = new RefundRecord();
             refund.setOrderId(order.getId());
             refund.setActivityId(activityId);
@@ -211,9 +218,10 @@ public class SettleService {
             refund.setStatus(1);
             refund.setReason(reason);
             refundRecordMapper.insert(refund);
-            if (orderMapper.casStatus(order.getId(), order.getStatus(), 5) > 0) {
-                refundQty += order.getQuantity() == null ? 0 : order.getQuantity();
-            }
+            // 退款后作废核销码，防止已退款的单还能被验
+            orderMapper.clearVerifyCode(order.getId());
+            refundQty += order.getQuantity() == null ? 0 : order.getQuantity();
+            refunded++;
             // 已成团后终止的场次，佣金已经计提过，这里必须作废，避免团长白拿钱
             commissionService.voidByOrder(order.getId());
         }
@@ -222,7 +230,7 @@ public class SettleService {
         }
         activityService.evictCache(activityId);
         log.warn("活动提前终止，已退款 activityId={} 退款单数={} 回补库存={} 关闭未支付订单={} 原因={}",
-                activityId, orders.size(), refundQty, closedUnpaid, reason);
+                activityId, refunded, refundQty, closedUnpaid, reason);
         return true;
     }
 }

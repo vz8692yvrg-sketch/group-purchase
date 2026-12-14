@@ -66,6 +66,10 @@ public interface GroupOrderMapper {
             + "WHERE o.status = 6 OR (o.status = 1 AND a.status IN (2, 3))")
     List<GroupOrder> selectStuckOrders();
 
+    /** 退款后作废核销码：已退款的单不该再留可核销的码 */
+    @Update("UPDATE group_order SET verify_code = NULL WHERE id = #{orderId}")
+    int clearVerifyCode(@Param("orderId") Long orderId);
+
     /** 活动失败时关闭该活动下所有未支付订单，并释放一人一单占位 */
     @Update("UPDATE group_order SET status = 4, active_flag = NULL "
             + "WHERE activity_id = #{activityId} AND status = 0")

@@ -369,15 +369,15 @@ docker compose up -d          # 无需 --build，直接用导入的镜像启动
 
 ```bash
 cd D:\group-purchase\server
-mvn test           # 187 个用例，全部通过
+mvn test           # 196 个用例，全部通过
 ```
 
-- 单元测试 12 个类（JUnit 5 + Mockito）：状态机、JWT、认证、活动、下单、支付、核销、收团、缓存、优惠券、售后、佣金
+- 单元测试 13 个类（JUnit 5 + Mockito）：状态机、JWT、认证、活动、下单、支付、核销、收团、缓存、优惠券、售后、佣金、个人中心
 - 集成测试 11 个类（MockMvc + 真实 MySQL + 真实 Redis）：认证 / 活动 / 订单 / 商品 / 公告 / 分拣单 / 统计导出 / 缓存穿透 / 个人中心 / 角色边界 / 鉴权越权
 - 鉴权与越权测试（`AuthGuardApiTest` 21 例 + `RoleBoundaryApiTest`）覆盖：未登录 401、伪造令牌、居民访问后台与团长接口 403、
   对非本人订单操作被拒，以及团长 / 管理员可正常参团购物（本轮修复的回归用例）
 - 集成测试使用 `src/test/resources/application-test.yml` 中的测试专用库/Redis 与测试密钥，不依赖开发环境变量
-- 覆盖率报告：`target/site/jacoco/index.html`，整体行覆盖 72.4%（1325/1829），`service.impl` 73.1%（578/791），
+- 覆盖率报告：`target/site/jacoco/index.html`，整体行覆盖 73.0%（1362/1866），`service.impl` 73.1%（578/791），
   核心交易 Service（活动 74% / 下单 57.6% / 支付 77.8% / 核销 97.1% / 券 60.6% / 售后 84.1% / 佣金 100%）均不低于 50%
 
 压测脚本：`docs/stress.py`（200 线程抢 1000 库存）

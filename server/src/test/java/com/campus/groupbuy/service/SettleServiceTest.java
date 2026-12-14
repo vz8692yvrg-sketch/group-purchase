@@ -137,6 +137,7 @@ class SettleServiceTest {
         when(activityMapper.casStatus(1L, 1, 3)).thenReturn(1);
         when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(1);
         when(orderMapper.selectRefundable(1L)).thenReturn(List.of(order));
+        when(orderMapper.casStatus(9L, 2, 5)).thenReturn(1);
 
         settleService.failAndRefund(1L);
 
@@ -144,6 +145,25 @@ class SettleServiceTest {
         verify(activityMapper).releaseStock(1L, 1);
         verify(refundRecordMapper).insert(any());
         verify(orderMapper).casStatus(9L, 2, 5);
+        verify(orderMapper).clearVerifyCode(9L);
+    }
+
+    @Test
+    @DisplayName("提前终止：订单已被别的线程退过，不重复写退款流水、不重复回补库存")
+    void failAndRefundIsIdempotent() {
+        GroupOrder order = new GroupOrder();
+        order.setId(9L);
+        order.setStatus(2);
+        when(activityMapper.casStatus(1L, 1, 3)).thenReturn(1);
+        when(orderMapper.sumUnpaidQuantity(1L)).thenReturn(0);
+        when(orderMapper.selectRefundable(1L)).thenReturn(List.of(order));
+        when(orderMapper.casStatus(9L, 2, 5)).thenReturn(0);
+
+        settleService.failAndRefund(1L);
+
+        verify(refundRecordMapper, never()).insert(any());
+        verify(activityMapper, never()).releaseStock(anyLong(), anyInt());
+        verify(orderMapper, never()).clearVerifyCode(anyLong());
     }
 
     @Test
@@ -176,6 +196,85 @@ class SettleServiceTest {
     }
 
     @Test
+    @DisplayName("两个 2 人团：满员团转待提货，只 1 人的团转拼团失败，互不影响")
+    void finishTwoGroupsOneFullOneShort() {
+        GroupActivity full = build(1, LocalDateTime.now().minusMinutes(1));
+        full.setId(1L);
+        full.setTargetCount(2);
+        GroupActivity shortOne = build(1, LocalDateTime.now().minusMinutes(1));
+        shortOne.setId(2L);
+        shortOne.setTargetCount(2);
+
+        when(activityMapper.selectById(1L)).thenReturn(full);
+        when(activityMapper.selectById(2L)).thenReturn(shortOne);
+        when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
+        when(activityMapper.casStatus(2L, 1, 2)).thenReturn(1);
+        when(orderMapper.sumUnpaidQuantity(anyLong())).thenReturn(0);
+        // 1 号团两人付满，2 号团只有一人付款
+        when(orderMapper.countPaidByActivity(1L)).thenReturn(2);
+        when(orderMapper.countPaidByActivity(2L)).thenReturn(1);
+        when(orderMapper.promoteAllToPickup(1L)).thenReturn(2);
+        when(orderMapper.failGroupOrders(2L)).thenReturn(1);
+
+        settleService.finish(1L);
+        settleService.finish(2L);
+
+        // 满员团：两人一起转待提货并计提佣金，不转失败、不退款
+        verify(orderMapper).promoteAllToPickup(1L);
+        verify(commissionService).issueForActivity(1L);
+        verify(orderMapper, never()).failGroupOrders(1L);
+
+        // 只 1 人的团：转拼团失败，绝不能转待提货
+        verify(orderMapper).failGroupOrders(2L);
+        verify(orderMapper, never()).promoteAllToPickup(2L);
+        verify(commissionService, never()).issueForActivity(2L);
+
+        verify(refundRecordMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("扫描一轮：满员团留待提货，未满团当轮失败并在兜底中退款")
+    void scanOneFullOneShort() {
+        GroupActivity full = build(1, LocalDateTime.now().minusMinutes(1));
+        full.setId(1L);
+        full.setTargetCount(2);
+        GroupActivity shortOne = build(1, LocalDateTime.now().minusMinutes(1));
+        shortOne.setId(2L);
+        shortOne.setTargetCount(2);
+        GroupOrder failedOrder = new GroupOrder();
+        failedOrder.setId(20L);
+        failedOrder.setActivityId(2L);
+        failedOrder.setStatus(6);
+        failedOrder.setQuantity(1);
+        failedOrder.setAmount(new BigDecimal("4.90"));
+
+        when(activityMapper.selectByStatus(0)).thenReturn(List.of());
+        when(activityMapper.selectByStatus(1)).thenReturn(List.of(full, shortOne));
+        when(activityMapper.selectById(1L)).thenReturn(full);
+        when(activityMapper.selectById(2L)).thenReturn(shortOne);
+        when(activityMapper.casStatus(1L, 1, 2)).thenReturn(1);
+        when(activityMapper.casStatus(2L, 1, 2)).thenReturn(1);
+        when(orderMapper.sumUnpaidQuantity(anyLong())).thenReturn(0);
+        when(orderMapper.countPaidByActivity(1L)).thenReturn(2);
+        when(orderMapper.countPaidByActivity(2L)).thenReturn(1);
+        when(orderMapper.promoteAllToPickup(1L)).thenReturn(2);
+        when(orderMapper.failGroupOrders(2L)).thenReturn(1);
+        // 兜底扫描捞到 2 号团失败的订单
+        when(orderMapper.selectStuckOrders()).thenReturn(List.of(failedOrder));
+        when(orderMapper.casStatus(20L, 6, 5)).thenReturn(1);
+
+        settleService.scan();
+
+        verify(orderMapper).promoteAllToPickup(1L);
+        verify(orderMapper).failGroupOrders(2L);
+        verify(orderMapper).casStatus(20L, 6, 5);
+        verify(refundRecordMapper).insert(any());
+        verify(activityMapper).releaseStock(2L, 1);
+        // 满员团的订单一件都不能退
+        verify(activityMapper, never()).releaseStock(1L, 2);
+    }
+
+    @Test
     @DisplayName("兜底：拼团失败订单逐单退款，回补库存并作废佣金")
     void rescueRefundsFailedOrders() {
         GroupOrder order = new GroupOrder();
@@ -192,6 +291,7 @@ class SettleServiceTest {
         assertEquals(1, refunded);
         verify(refundRecordMapper).insert(any());
         verify(orderMapper).casStatus(9L, 6, 5);
+        verify(orderMapper).clearVerifyCode(9L);
         verify(activityMapper).releaseStock(1L, 2);
         verify(commissionService).voidByOrder(9L);
         verify(activityService).evictCache(1L);
