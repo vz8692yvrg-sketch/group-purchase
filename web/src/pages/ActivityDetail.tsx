@@ -227,11 +227,21 @@ export default function ActivityDetail() {
               format={() => `已售 ${data.sold} / ${data.stock}`}
             />
 
-            {/* 成团人头位：一共 targetCount 个位置，谁付款谁的头像就亮起来，剩下的留灰位等人 */}
+            {/* 成团人头位：最多摆 6 个位置，超过 6 人时最后一个格子折叠显示剩余人数 */}
             <div className="gp-join-box">
               <div className="gp-join-avatars">
                 {Array.from({ length: slots }).map((_, i) => {
                   const m = members[i]
+                  const isLast = i === slots - 1
+                  // 成团人数超过上限：最后一个格子不摆具体头像，折叠成 +N
+                  const foldCount = paidCount - (slots - 1)
+                  if (isLast && targetCount > MAX_SLOTS && foldCount > 1) {
+                    return (
+                      <span key={i} className="gp-join-avatar" title={`共 ${paidCount} 人已付款`}>
+                        +{foldCount}
+                      </span>
+                    )
+                  }
                   const filled = i < Math.min(paidCount, slots)
                   if (filled && m) {
                     return m.avatar
@@ -239,17 +249,17 @@ export default function ActivityDetail() {
                       : <span key={i} className="gp-join-avatar">{m.name.slice(0, 1)}</span>
                   }
                   if (filled) {
-                    // 已付款但列表还没取到（或超过 6 人）：用实心圆占位，颜色与头像一致
+                    // 已付款但成员列表还没取到：用实心圆占位
                     return <span key={i} className="gp-join-avatar">✓</span>
                   }
-                  // 还没满的位置：灰色虚位，提示「这里还缺人」
+                  // 还没满的位置：灰色虚位，人数超过上限时在最后一格标注还差几人
                   return (
                     <span
                       key={i}
                       className="gp-join-avatar gp-join-slot"
                       title={grouped ? '已成团' : '等待邻居加入'}
                     >
-                      {i === slots - 1 && targetCount > MAX_SLOTS ? `+${shortage}` : ''}
+                      {isLast ? `+${shortage}` : ''}
                     </span>
                   )
                 })}
