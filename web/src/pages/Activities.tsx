@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Card, Input, Select, Tag, Button, Row, Col, Progress, Spin, Empty, Pagination, Modal } from 'antd'
-import { EnvironmentOutlined, TeamOutlined, FireFilled, AppstoreOutlined, SoundOutlined } from '@ant-design/icons'
+import { EnvironmentOutlined, FireFilled, AppstoreOutlined, SoundOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import CoverImage, { coverUrlOf } from '../components/CoverImage'
 import Countdown from '../components/Countdown'
@@ -62,7 +62,7 @@ export default function Activities() {
         <span className="gp-hero-eyebrow"><FireFilled /> 今日鲜 · 正在开团</span>
         <h1 className="gp-hero-title">今天拼一单，新鲜不贵</h1>
         <p className="gp-hero-subtitle">
-          团长每日精选好物，限时开团、限量供应，倒计时内随时参团，抢完即止；凑够成团人数即成团，成团后凭核销码到自提点取货。
+          团长每日精选，限时开团，凑够人数即成团，自提点取货。
         </p>
         <div className="gp-hero-actions">
           <Input.Search
@@ -132,7 +132,7 @@ export default function Activities() {
           <div className="gp-section-desc">
             {selectedPoint
               ? <>只看「{selectedPoint.name}」的团购，<a onClick={() => setQuery({ ...query, pageNum: 1, pickupPointId: undefined })}>看全部自提点</a></>
-              : '倒计时结束即截单，售完即止'}
+              : '倒计时结束即截单'}
           </div>
         </div>
         <span className="gp-section-desc">共 {total} 场</span>
@@ -189,9 +189,6 @@ export default function Activities() {
                       </div>
                       <Progress percent={percent} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
                       <div className="gp-card-foot">
-                        <span className="gp-activity-meta">
-                          <TeamOutlined /> 限量 {r.stock} 件 · 剩 {Math.max(0, r.stock - r.sold)} 件
-                        </span>
                         <Button
                           type="primary"
                           size="small"

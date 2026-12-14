@@ -106,12 +106,12 @@ export default function Admin() {
   }
 
   const stats: StatItem[] = [
-    { label: '活动总数', value: String(ov.activityTotal ?? 0), extra: '累计开团场次', tone: 'stat-blue' },
-    { label: '已结束', value: String(ov.successCount ?? 0), extra: '到点正常收团的场次', tone: 'stat-green' },
-    { label: 'GMV', value: '¥' + Number(ov.gmv ?? 0).toFixed(2), extra: '累计成交金额', tone: 'stat-orange' },
-    { label: '退款金额', value: '¥' + Number(ov.refundAmount ?? 0).toFixed(2), extra: '售后与终止退款', tone: 'stat-amber' },
-    { label: '已终止', value: String(ov.failCount ?? 0), extra: '提前终止并退款', tone: 'stat-pink' },
-    { label: '支付订单', value: String(ov.paidOrders ?? 0), extra: '已支付订单数', tone: 'stat-purple' }
+    { label: '活动总数', value: String(ov.activityTotal ?? 0), extra: '', tone: 'stat-blue' },
+    { label: '已结束', value: String(ov.successCount ?? 0), extra: '', tone: 'stat-green' },
+    { label: 'GMV（元）', value: Number(ov.gmv ?? 0).toFixed(2), extra: '', tone: 'stat-orange' },
+    { label: '退款金额（元）', value: Number(ov.refundAmount ?? 0).toFixed(2), extra: '', tone: 'stat-amber' },
+    { label: '已终止', value: String(ov.failCount ?? 0), extra: '', tone: 'stat-pink' },
+    { label: '支付订单', value: String(ov.paidOrders ?? 0), extra: '', tone: 'stat-purple' }
   ]
 
   const rankColumns: ColumnsType<LeaderRankVO> = [
@@ -316,7 +316,7 @@ export default function Admin() {
       <div className="gp-page-head" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 className="gp-page-title">后台管理</h1>
-          <p className="gp-page-sub">管理全平台的团购活动与订单，并查看成交、退款和团长业绩</p>
+          <p className="gp-page-sub">管理活动、订单与平台数据</p>
         </div>
         <Button type="primary" size="large" icon={<DownloadOutlined />} loading={loading} onClick={exportExcel}>
           导出订单 Excel
@@ -484,7 +484,7 @@ function ProductManage() {
           {r.status === 1 ? (
             <Popconfirm
               title="下架这个商品？"
-              description="下架后立刻停止接单：进行中的场次一并结束，已付款订单仍可提货"
+              description="下架后立即停止接单，进行中的场次一并结束"
               onConfirm={() => toggle(r)}
             >
               <Button type="link" size="small">下架</Button>
@@ -593,7 +593,7 @@ function ProductManage() {
               <p className="gp-detail-text">{detail.description || '暂无描述'}</p>
             </div>
             <p className="gp-section-desc" style={{ marginTop: 16 }}>
-              原价是给居民看的划线价，团长开团时的团购价必须低于该原价；团长自己上架的商品也会出现在这里。
+              原价为划线价，团购价必须低于原价。
             </p>
           </>
         )}
@@ -1222,7 +1222,7 @@ function RefundManage() {
         />
         {pass && (
           <p className="gp-section-desc" style={{ marginTop: 8 }}>
-            通过后：订单变为已退款、退款流水入账、活动库存回补、优惠券退还给居民、该单团长佣金作废。
+            通过后自动退款、回补库存、退还优惠券、作废佣金。
           </p>
         )}
       </Modal>
@@ -1344,7 +1344,7 @@ function PickupPointManage() {
           onChange={(v) => setRate(v ?? 0)}
         />
         <p className="gp-section-desc" style={{ marginTop: 8 }}>
-          佣金 = 订单实付金额 × 比例；居民付款即计提、核销后结算、退款则作废。比例范围 0 ~ 50%。
+          佣金 = 实付 × 比例；成团计提、核销后结算、退款作废。比例 0 ~ 50%。
         </p>
       </Modal>
     </>

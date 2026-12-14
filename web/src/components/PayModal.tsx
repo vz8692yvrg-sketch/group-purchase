@@ -103,9 +103,7 @@ export default function PayModal({ open, order, productName, onPaid, onClose }: 
             稍后支付
           </button>
 
-          <p className="gp-pay-tip">
-            模拟支付，不会真实扣款。付款成功即转「待提货」，凭核销码到自提点取货；活动到点时未支付的订单会自动作废。
-          </p>
+          <p className="gp-pay-tip">模拟支付，不会真实扣款。付款后进入拼团，凑够人数即成团。</p>
         </div>
       )}
     </Modal>

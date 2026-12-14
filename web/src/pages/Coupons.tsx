@@ -87,12 +87,12 @@ export default function Coupons() {
     <div>
       <div className="gp-page-head">
         <h1 className="gp-page-title">优惠券</h1>
-        <p className="gp-page-sub">先领券再参团，下单时自动抵扣；退单后券会退回账户</p>
+        <p className="gp-page-sub">先领券再参团，下单自动抵扣</p>
       </div>
 
       <Card className="gp-page-card" title="可领取" style={{ marginBottom: 18 }}>
         {available.length === 0 ? (
-          <p className="gp-section-desc">暂时没有可领取的券，留意平台活动～</p>
+          <p className="gp-section-desc">暂无可领取的券</p>
         ) : (
           <Row gutter={[16, 16]}>
             {available.map((c) => (

@@ -163,7 +163,7 @@ export default function Orders() {
     <div>
       <div className="gp-page-head">
         <h1 className="gp-page-title">我的订单</h1>
-        <p className="gp-page-sub">查看订单进度、完成支付；凑够人数成团后，凭核销码到自提点取货</p>
+        <p className="gp-page-sub">成团后凭核销码到自提点取货</p>
       </div>
 
       <Card className="gp-table-card">
@@ -249,7 +249,7 @@ export default function Orders() {
         <p>订单号：{refunding?.orderNo}</p>
         <p>商品：{refunding?.productName} × {refunding?.quantity}</p>
         <p>可退金额：<b className="gp-amount">¥{refunding?.amount}</b></p>
-        <p className="gp-section-desc">已核销的订单不能退款；提交后由平台管理员审核，通过后按实付金额退回。</p>
+        <p className="gp-section-desc">已核销订单不可退；提交后由管理员审核，通过后按实付金额退回。</p>
         <Input.TextArea
           rows={3}
           maxLength={200}
@@ -286,9 +286,9 @@ export default function Orders() {
               {detail.verifyCode
                 ? <b style={{ letterSpacing: 2, color: '#f04e23' }}>{detail.verifyCode}</b>
                 : detail.status === 1
-                  ? '拼团中，凑够人数成团后生成'
+                  ? '拼团中，成团后生成'
                   : detail.status === 0
-                    ? '支付后进入拼团'
+                    ? '待支付'
                     : '-'}
             </Descriptions.Item>
             <Descriptions.Item label="自提点">{detail.pickupPointName ?? '-'}</Descriptions.Item>

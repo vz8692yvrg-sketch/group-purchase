@@ -92,7 +92,7 @@ export default function Profile() {
       <div className="gp-page-head">
         <div>
           <h2 className="gp-page-title">个人中心</h2>
-          <p className="gp-page-sub">修改头像、昵称与登录密码，头像会同步显示在页面右上角</p>
+          <p className="gp-page-sub">修改头像、昵称与密码</p>
         </div>
       </div>
 
@@ -152,7 +152,7 @@ export default function Profile() {
                           { min: 3, max: 20, message: '用户名长度 3-20 位' },
                           { pattern: /^[A-Za-z0-9_]+$/, message: '只能包含字母、数字和下划线' }
                         ]}
-                        extra="用户名用于登录，修改后请用新用户名登录"
+                        extra="修改后需用新用户名登录"
                       >
                         <Input size="large" prefix={<UserOutlined />} />
                       </Form.Item>
@@ -163,7 +163,7 @@ export default function Profile() {
                         name="phone"
                         label="手机号"
                         rules={[{ pattern: /^1[3-9]\d{9}$/, message: '请输入 11 位手机号' }]}
-                        extra="用于自提点联系，可留空"
+                        extra="选填，便于自提点联系"
                       >
                         <Input size="large" placeholder="选填" />
                       </Form.Item>

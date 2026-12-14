@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Card, Button, Tag, message, Alert, Row, Col, Progress, Select } from 'antd'
 import {
-  ArrowLeftOutlined, EnvironmentOutlined, TeamOutlined, ShoppingCartOutlined,
-  MinusOutlined, PlusOutlined, FireFilled, ThunderboltFilled
+  ArrowLeftOutlined, EnvironmentOutlined, ShoppingCartOutlined,
+  MinusOutlined, PlusOutlined, FireFilled
 } from '@ant-design/icons'
 import { useParams, useNavigate } from 'react-router-dom'
 import CoverImage, { coverUrlOf } from '../components/CoverImage'
@@ -173,27 +173,16 @@ export default function ActivityDetail() {
             </div>
           </div>
 
-          {/* 限时说明：把「限时 + 限量 + 自提」三条规则摆在页面上 */}
+          {/* 规则只说一次：成团门槛与未成团退款，别处不再重复 */}
           <div className="gp-rule-card">
-            <div className="gp-rule-title">这场拼团的规则</div>
+            <div className="gp-rule-title">规则</div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">1</span>
-              <span>限时：倒计时内随时可参团，到点自动收团</span>
+              <span>凑够 {targetCount} 人成团，成团后统一发核销码</span>
             </div>
             <div className="gp-rule-item">
               <span className="gp-rule-no">2</span>
-              <span>限量：全场仅 {data.stock} 件，当前剩 {remain} 件，抢完即止</span>
-            </div>
-            <div className="gp-rule-item">
-              <span className="gp-rule-no">3</span>
-              <span>
-                成团：凑够 {targetCount} 人即成团，成团后凭核销码到 {data.pickupPointName || '自提点'} 取货；
-                没凑够之前订单只停在「拼团中」，不生成核销码
-              </span>
-            </div>
-            <div className="gp-rule-item">
-              <span className="gp-rule-no">4</span>
-              <span>退款：倒计时结束仍未凑够 {targetCount} 人，已付的钱原路全额退回</span>
+              <span>到点未成团，已付款项全额退回</span>
             </div>
           </div>
         </Col>
@@ -237,9 +226,6 @@ export default function ActivityDetail() {
               strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }}
               format={() => `已售 ${data.sold} / ${data.stock}`}
             />
-            {onSale && remain <= 50 && (
-              <div className="gp-stock-warn"><ThunderboltFilled /> 只剩 {remain} 件，拼完即止</div>
-            )}
 
             {/* 成团人头位：一共 targetCount 个位置，谁付款谁的头像就亮起来，剩下的留灰位等人 */}
             <div className="gp-join-box">
@@ -271,21 +257,15 @@ export default function ActivityDetail() {
               <div className="gp-join-text">
                 {grouped ? (
                   <>
-                    已凑够 <b>{targetCount}</b> 人成团，<b>可以提货了</b>
-                    <span className="gp-join-hint">
-                      {`，凭核销码到 ${data.pickupPointName || '自提点'} 取货`}
-                    </span>
+                    已成团 <b>{targetCount}</b> 人，<b>凭核销码提货</b>
                   </>
                 ) : paidCount > 0 ? (
                   <>
-                    已参团 <b>{paidCount}</b> / {targetCount} 人，
-                    <b>还差 {shortage} 人成团</b>
-                    <span className="gp-join-hint">，成团后才生成核销码</span>
+                    已参团 <b>{paidCount}</b> / {targetCount} 人，<b>还差 {shortage} 人</b>
                   </>
                 ) : (
                   <>
-                    这个团还差 <b>{targetCount}</b> 人，来当第一个参团的人
-                    <span className="gp-join-hint">，凑满即成团</span>
+                    还差 <b>{targetCount}</b> 人成团，来当第一个
                   </>
                 )}
               </div>
@@ -293,24 +273,15 @@ export default function ActivityDetail() {
 
             <div style={{ marginTop: 8 }}>
               <div className="gp-info-row">
-                <span className="gp-info-label"><TeamOutlined /> 限量库存</span>
-                <span className="gp-info-value">
-                  {data.stock} 件
-                  <span className="gp-section-desc">
-                    （已抢 {data.sold ?? 0} 件，剩 {remain} 件）
-                  </span>
-                </span>
-              </div>
-              <div className="gp-info-row">
                 <span className="gp-info-label">每人限购</span>
                 <span className="gp-info-value">{data.limitPerUser} 件</span>
               </div>
               <div className="gp-info-row">
-                <span className="gp-info-label">开团时间</span>
+                <span className="gp-info-label">开团</span>
                 <span className="gp-info-value">{data.startTime?.slice(0, 16).replace('T', ' ')}</span>
               </div>
               <div className="gp-info-row">
-                <span className="gp-info-label">截止时间</span>
+                <span className="gp-info-label">截止</span>
                 <span className="gp-info-value">{data.endTime?.slice(0, 16).replace('T', ' ')}</span>
               </div>
             </div>
@@ -340,7 +311,6 @@ export default function ActivityDetail() {
                     <PlusOutlined />
                   </button>
                 </div>
-                <span className="gp-section-desc">每人限购 {data.limitPerUser} 件</span>
                 <div className="gp-coupon-pick">
                   <span className="gp-info-label">优惠券</span>
                   <Select<number>
@@ -360,8 +330,7 @@ export default function ActivityDetail() {
                 </div>
                 {coupons.length > 0 && (
                   <span className="gp-section-desc">
-                    已自动为你选中最优惠的券
-                    {chosenCoupon ? `「${chosenCoupon.name}」，省 ¥${discount}` : ''}，下单即抵扣
+                    已自动选最优惠券{chosenCoupon ? `，省 ¥${discount}` : ''}
                   </span>
                 )}
                 <Button
@@ -373,9 +342,6 @@ export default function ActivityDetail() {
                 >
                   立即参团
                 </Button>
-                <span className="gp-section-desc">
-                  付款后进入拼团，凑够 {targetCount} 人即成团；成团后凭核销码取货，到点没凑够自动全额退款
-                </span>
               </div>
             ) : (
               <Alert
@@ -384,10 +350,10 @@ export default function ActivityDetail() {
                 showIcon
                 message={
                   soldOut && data.status === 1
-                    ? '本场已经抢完，库存清零，看看其他团购吧'
+                    ? '本场已抢完'
                     : notStarted
-                      ? '本场还没开始，到点后即可参团，可先记住截止时间'
-                      : `当前活动状态为「${meta.text}」，暂不可参团`
+                      ? '本场未开始'
+                      : `本场${meta.text}`
                 }
               />
             )}

@@ -268,17 +268,13 @@ export default function Leader() {
       render: (_: unknown, r: ActivityVO) => <span className="gp-amount">¥{r.groupPrice}</span>
     },
     {
-      title: '售卖进度', width: 170,
+      title: '售卖进度', width: 200,
       render: (_: unknown, r: ActivityVO) => (
         <>
           <Progress percent={Math.min(100, Math.round(((r.sold ?? 0) / Math.max(r.stock, 1)) * 100))} showInfo={false} size="small" strokeColor={{ '0%': '#ffb25c', '100%': '#ff5f6d' }} />
-          <span className="gp-section-desc">已售 {r.sold ?? 0} / 限量 {r.stock} 件</span>
+          <span className="gp-section-desc">剩 {Math.max(0, (r.stock ?? 0) - (r.sold ?? 0))} 件</span>
         </>
       )
-    },
-    {
-      title: '库存', width: 110,
-      render: (_: unknown, r: ActivityVO) => `${r.sold} / ${r.stock}`
     },
     {
       title: '状态', width: 100,
@@ -362,17 +358,17 @@ export default function Leader() {
   const soldTotal = mine.reduce((s, a) => s + (a.sold ?? 0), 0)
 
   const stats = [
-    { label: '我的团购', value: String(mine.length), extra: '我发起的活动场次', tone: 'stat-blue' },
-    { label: '进行中', value: String(running), extra: '居民正在参团', tone: 'stat-orange' },
-    { label: '已结束', value: String(finished), extra: '到点正常收团的场次', tone: 'stat-green' },
-    { label: '累计售出', value: String(soldTotal), extra: '我发起活动的售出件数', tone: 'stat-purple' }
+    { label: '我的团购', value: String(mine.length), extra: '', tone: 'stat-blue' },
+    { label: '进行中', value: String(running), extra: '', tone: 'stat-orange' },
+    { label: '已结束', value: String(finished), extra: '', tone: 'stat-green' },
+    { label: '累计售出（件）', value: String(soldTotal), extra: '', tone: 'stat-purple' }
   ]
 
   return (
     <div>
       <div className="gp-page-head">
         <h1 className="gp-page-title">团长工作台</h1>
-        <p className="gp-page-sub">管理我发起的团购和本自提点居民的参团订单，也可发起新的团购</p>
+        <p className="gp-page-sub">管理我的团购与本点的参团订单</p>
       </div>
 
       <Row gutter={[16, 16]}>
@@ -401,7 +397,6 @@ export default function Leader() {
               children: (
                 <>
                   <div className="gp-table-toolbar">
-                    <span className="gp-section-desc">按状态筛选</span>
                     <Select<number>
                       allowClear
                       placeholder="全部状态"
@@ -426,7 +421,7 @@ export default function Leader() {
                               <div className="gp-mcard-title" onClick={() => openProduct(r.productId)}>{r.productName}</div>
                               <div className="gp-mcard-row">
                                 <span>团购价 <b className="gp-mcard-price">¥{r.groupPrice}</b></span>
-                                <span>已售 {r.sold ?? 0} / 限量 {r.stock} 件</span>
+                                <span>剩 {Math.max(0, (r.stock ?? 0) - (r.sold ?? 0))} 件</span>
                               </div>
                               <Progress
                                 percent={Math.min(100, Math.round(((r.sold ?? 0) / Math.max(r.stock, 1)) * 100))}
@@ -596,7 +591,7 @@ export default function Leader() {
                     startAt: dayjs()
                   }}
                 >
-                  <Form.Item name="source" label="商品来源" initialValue="platform" extra="平台没有合适的商品时，可以在这里自己上架一个，建完直接开团">
+                  <Form.Item name="source" label="商品来源" initialValue="platform" extra="平台没有合适的就自己上架，建完直接开团">
                     <Radio.Group size="large" optionType="button" buttonStyle="solid">
                       <Radio.Button value="platform">选平台商品</Radio.Button>
                       <Radio.Button value="new">自己上架新商品</Radio.Button>
@@ -633,21 +628,18 @@ export default function Leader() {
                             name="newOriginPrice"
                             label="商品原价（市场价）"
                             rules={[{ required: true, message: '请输入原价' }]}
-                            extra="团购价要低于这个原价，居民下单时能看到原价划线和省了多少"
+                            extra="团购价必须低于原价"
                           >
                             <InputNumber size="large" min={0.01} precision={2} style={{ width: '100%' }} addonBefore="¥" />
                           </Form.Item>
-                          <Form.Item name="newCoverImg" label="商品封面" extra="选填。不上传就显示灰色占位图，也可以只传下面的活动封面">
+                          <Form.Item name="newCoverImg" label="商品封面" extra="选填，不传显示占位图">
                             <ImageUpload size={104} placeholder="上传封面" />
                           </Form.Item>
                           <Form.Item name="newDescription" label="商品描述">
                             <Input.TextArea rows={3} maxLength={255} showCount placeholder="产地、规格、保存方式等，选填" />
                           </Form.Item>
                           <div className="gp-buy-bar" style={{ marginTop: 0, marginBottom: 16 }}>
-                            <b>自己上架说明</b>
-                            <span className="gp-section-desc">
-                              新商品提交后直接上架，马上用于这一场团购，以后开团也能在商品列表里选到；管理员在后台同样能看到并维护它。
-                            </span>
+                            <span className="gp-section-desc">提交后立即上架，以后开团也能选到</span>
                           </div>
                         </>
                       ) : (
@@ -669,7 +661,7 @@ export default function Leader() {
                   <Form.Item
                     name="coverImg"
                     label="活动封面"
-                    extra="选填。不上传时使用商品自带封面；建议正方形图片，展示在列表卡片顶部"
+                    extra="选填，默认用商品封面"
                   >
                     <ImageUpload size={104} placeholder="上传封面" />
                   </Form.Item>
@@ -677,7 +669,7 @@ export default function Leader() {
                     name="groupPrice"
                     label="团购价"
                     dependencies={['productId', 'source', 'newOriginPrice']}
-                    extra="团购价必须低于所选商品（或自己上架商品）的原价"
+                    extra="必须低于商品原价"
                     rules={[
                       { required: true, message: '请输入团购价' },
                       ({ getFieldValue }) => ({
@@ -700,7 +692,7 @@ export default function Leader() {
                   <Form.Item
                     name="targetCount"
                     label="成团人数"
-                    extra="凑够这个人数才算成团，成团后居民才能凭核销码提货；到点没凑够则全额退款"
+                    extra="凑够才成团，成团后发核销码；没凑够自动退款"
                     rules={[{ required: true }]}
                   >
                     <InputNumber size="large" min={2} max={100} style={{ width: '100%' }} />
@@ -718,7 +710,7 @@ export default function Leader() {
                     name="hours"
                     label="限时时长"
                     rules={[{ required: true, message: '请选择限时时长' }]}
-                    extra="单场团购最长 24 小时；倒计时内居民随时可参团，到点自动收团"
+                    extra="最长 24 小时，到点自动收团"
                   >
                     <Select<number>
                       size="large"
@@ -731,13 +723,6 @@ export default function Leader() {
                       ]}
                     />
                   </Form.Item>
-                  <div className="gp-buy-bar" style={{ marginTop: 4 }}>
-                    <b>限时开团说明</b>
-                    <span className="gp-section-desc">
-                      开团时间一到就进入「进行中」，截止前都能下单；库存抢完立刻停止接单。居民付款后先进入「拼团中」，
-                      凑够成团人数才统一转「待提货」并发放核销码；到点没凑够，已付的钱全额退回。
-                    </span>
-                  </div>
                   <Button type="primary" size="large" htmlType="submit" style={{ marginTop: 16 }}>
                     提交开团
                   </Button>
@@ -781,7 +766,6 @@ export default function Leader() {
                   </Row>
 
                   <div className="gp-table-toolbar">
-                    <span className="gp-section-desc">按状态筛选</span>
                     <Select<number>
                       allowClear
                       placeholder="全部状态"
@@ -814,10 +798,8 @@ export default function Leader() {
                   />
 
                   <div className="gp-buy-bar" style={{ marginTop: 8 }}>
-                    <b>佣金规则</b>
                     <span className="gp-section-desc">
-                      按自提点设定的比例（默认 5%，即 pickup_point.commission_rate）对订单实付金额计提；
-                      付款成功即生成「待结算」，核销提货后转「已结算」；订单退款则不计佣。
+                      按自提点比例（默认 5%）对实付金额计提，成团生成「待结算」，核销后转「已结算」，退款则不计佣。
                     </span>
                   </div>
                 </>
@@ -854,7 +836,7 @@ export default function Leader() {
                         <Button type="primary" htmlType="submit">保存自提点信息</Button>
                       </Form>
                       <p className="gp-section-desc" style={{ marginTop: 12 }}>
-                        团长可维护名称与地址；佣金比例、营业状态由管理员统一管理，停用后不能开新团。
+                        名称与地址可自行维护，佣金比例与营业状态由管理员管理。
                       </p>
                     </>
                   ) : (
@@ -966,7 +948,7 @@ export default function Leader() {
           scroll={{ y: 420 }}
         />
         <p className="gp-section-desc" style={{ marginTop: 12 }}>
-          只统计已支付（待提货 / 已核销）的订单；未支付和退款中的订单不进分拣单。
+          只含已支付订单（待提货 / 已核销）
         </p>
       </Drawer>
     </div>
