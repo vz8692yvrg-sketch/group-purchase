@@ -885,9 +885,6 @@ export default function Leader() {
               <div className="gp-detail-block-title">商品描述</div>
               <p className="gp-detail-text">{prodDetail.description || '暂无描述'}</p>
             </div>
-            <p className="gp-section-desc" style={{ marginTop: 16 }}>
-              原价是给居民看的划线价，你开团时填的团购价必须低于它。
-            </p>
           </>
         )}
       </Drawer>
